@@ -275,6 +275,7 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
     private CancellationTokenSource? _filterCts;
     private CancellationTokenSource? _stationsCts;
     private CancellationTokenSource? _songsCts;
+    private readonly List<RadioBankGroupNode> _allGroups = [];
     private bool _disposed;
 
     public event Action? SongsLoaded;
@@ -294,28 +295,28 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         _status = status;
         _catalog = catalog;
 
-        Groups.Add(new RadioBankGroupNode
+        _allGroups.Add(new RadioBankGroupNode
         {
             Kind = null,
             Name = "All Banks",
             Description = RadioMetadata.Description(null),
             Glyph = "\uE8D6",
         });
-        Groups.Add(new RadioBankGroupNode
+        _allGroups.Add(new RadioBankGroupNode
         {
             Kind = RadioBankKind.Music,
             Name = "Music Banks",
             Description = RadioMetadata.Description(RadioBankKind.Music),
             Glyph = "\uE90A",
         });
-        Groups.Add(new RadioBankGroupNode
+        _allGroups.Add(new RadioBankGroupNode
         {
             Kind = RadioBankKind.Mix,
             Name = "Mixes",
             Description = RadioMetadata.Description(RadioBankKind.Mix),
             Glyph = "\uE8F1",
         });
-        Groups.Add(new RadioBankGroupNode
+        _allGroups.Add(new RadioBankGroupNode
         {
             Kind = RadioBankKind.Host,
             IsHostCandidatesView = true,
@@ -323,7 +324,7 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
             Description = RadioMetadata.Description(RadioBankKind.Host),
             Glyph = "\uE720",
         });
-        Groups.Add(new RadioBankGroupNode
+        _allGroups.Add(new RadioBankGroupNode
         {
             Kind = null,
             IsSongsView = true,
@@ -331,6 +332,8 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
             Description = "Every native song resolved to a playable AWC stream",
             Glyph = "\uE8D6",
         });
+        foreach (var node in _allGroups)
+            Groups.Add(node);
         _selectedGroup = Groups[0];
         _simPlayer.Stopped += OnSimulationPlayerStopped;
     }
@@ -388,7 +391,9 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty] private ObservableCollection<RadioStationTrack> _stationTracks = [];
     [ObservableProperty] private RadioStationTrack? _selectedStationTrack;
-    [ObservableProperty] private string _stationPlaylistInfo = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LiveStageStationSummary))]
+    private string _stationPlaylistInfo = string.Empty;
     [ObservableProperty]
     [NotifyPropertyChangedFor(
         nameof(StationNumberHeader),
@@ -452,7 +457,25 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private string _queuePositionText = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SimulationButtonText), nameof(HasSimulationStatus), nameof(CanSimulateStation), nameof(CanExportSimulationMix))]
+    [NotifyPropertyChangedFor(nameof(IsBrowseSubTab), nameof(ShowBrowseMiniBar))]
+    private bool _isLiveRadioSubTab = true;
+
+    public bool IsBrowseSubTab
+    {
+        get => !IsLiveRadioSubTab;
+        set => IsLiveRadioSubTab = !value;
+    }
+
+    public bool ShowBrowseMiniBar => IsBrowseSubTab && IsSimulating;
+
+    [RelayCommand]
+    private void OpenLiveRadioSubTab() => IsLiveRadioSubTab = true;
+
+    [RelayCommand]
+    private void OpenBrowseSubTab() => IsLiveRadioSubTab = false;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SimulationButtonText), nameof(HasSimulationStatus), nameof(CanSimulateStation), nameof(CanExportSimulationMix), nameof(ShowBrowseMiniBar), nameof(LiveStageBadgeText), nameof(LiveStageStationTitle))]
     private bool _isSimulating;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSimulationStatus), nameof(CanSimulateStation), nameof(CanExportSimulationMix))]
@@ -463,10 +486,34 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
     private string _simulationStatusText = string.Empty;
     [ObservableProperty] private string _simulationNowPlayingText = string.Empty;
     [ObservableProperty] private string _simulationNextText = string.Empty;
+    [ObservableProperty] private string _liveStageTrackTitle = "Ready to tune in";
+    [ObservableProperty] private string _liveStageTrackSubtitle = "Select a station on the left and press Tune In";
+    [ObservableProperty] private string _liveStageTimeText = "0:00 / 0:00";
+    [ObservableProperty] private string _liveStageBadgeText = "STANDBY";
     [ObservableProperty] private double _simulationTrackProgress;
     [ObservableProperty] private bool _tuningStaticEnabled = true;
     [ObservableProperty] private bool _includeGlobalAds = true;
     [ObservableProperty] private string _exportMixLength = "15 min";
+
+    public string LiveStageStationTitle =>
+        (_activePlaybackStation ?? SelectedStation)?.DisplayName ?? "Select a Station";
+
+    public string LiveStageStationSummary
+    {
+        get
+        {
+            if (SelectedStation is not { } station)
+                return "Choose a station from the list to view its rotation and tune in.";
+            int total = _stationTracksFull.Count;
+            if (total == 0)
+                return station.HasLinks ? station.BadgeTip : "No playlist entries yet — import a radio catalog or label banks in Browse & Manage.";
+            int songs = _stationTracksFull.Count(t => t.Kind.Equals("Song", StringComparison.OrdinalIgnoreCase));
+            int hosts = _stationTracksFull.Count(t => t.Kind.Contains("Host", StringComparison.OrdinalIgnoreCase) || t.IsChatter);
+            return hosts > 0
+                ? $"{songs:N0} songs · {hosts:N0} host & chatter clips · {total:N0} total"
+                : $"{songs:N0} songs · {total:N0} total entries";
+        }
+    }
 
     public IReadOnlyList<string> ExportMixLengths { get; } = ["15 min", "30 min", "60 min"];
 
@@ -531,11 +578,12 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         _activePlaybackStation = active;
         foreach (var s in _allStations)
             s.IsPlaying = active is not null && ReferenceEquals(s, active);
+        OnPropertyChanged(nameof(LiveStageStationTitle));
     }
 
     [ObservableProperty] private ObservableCollection<RadioStationItem> _stations = [];
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStationFilter), nameof(CanRenameSelectedBank), nameof(CanLabelSelectedBankAsHost), nameof(CanSimulateStation), nameof(CanExportSimulationMix))]
+    [NotifyPropertyChangedFor(nameof(HasStationFilter), nameof(CanRenameSelectedBank), nameof(CanLabelSelectedBankAsHost), nameof(CanSimulateStation), nameof(CanExportSimulationMix), nameof(LiveStageStationTitle), nameof(LiveStageStationSummary))]
     private RadioStationItem? _selectedStation;
 
     [ObservableProperty] private int _stationCount;
@@ -858,6 +906,13 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
             SimulationStatusText = "Simulation stopped.";
             SimulationNowPlayingText = string.Empty;
             SimulationNextText = string.Empty;
+            LiveStageTrackTitle = "Ready to tune in";
+            LiveStageTrackSubtitle = SelectedStation is { } st
+                ? $"Press Tune In to listen to {st.DisplayName}"
+                : "Select a station on the left and press Tune In";
+            LiveStageTimeText = "0:00 / 0:00";
+            LiveStageBadgeText = "STANDBY";
+            SimulationTrackProgress = 0;
         }
     }
 
@@ -1162,10 +1217,27 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
             ? $"Now: {activeMain.Clip.Label} · Host: {activeHost.Clip.Label}"
             : $"Now: {activeMain.Clip.Label} ({activeMain.Clip.Kind})";
 
+        LiveStageTrackTitle = activeMain.Clip.Label;
         var next = plan.Events.FirstOrDefault(e => e.StartSeconds > activeMain.StartSeconds && !e.DucksMusic);
         SimulationNextText = next is null
             ? "Next: looping broadcast"
             : $"Next: {next.Clip.Label} ({next.Clip.Kind})";
+
+        LiveStageBadgeText = activeHost is not null
+            ? "HOST TALKOVER"
+            : activeMain.Clip.Kind switch
+            {
+                RadioSimClipKind.Song => "ON AIR",
+                RadioSimClipKind.Ident => "STATION ID",
+                RadioSimClipKind.Ad => "COMMERCIAL",
+                RadioSimClipKind.News => "NEWS",
+                _ => "ON AIR",
+            };
+        LiveStageTrackSubtitle = activeHost is not null && activeMain != activeHost
+            ? $"Host: {activeHost.Clip.Label} · {SimulationNextText}"
+            : !string.IsNullOrWhiteSpace(activeMain.Clip.Artist)
+                ? $"{activeMain.Clip.Artist} · {SimulationNextText}"
+                : SimulationNextText;
 
         double trackElapsed = Math.Max(0, positionSeconds - activeMain.StartSeconds);
         double trackDur = Math.Max(0.1, activeMain.DurationSeconds);
@@ -1173,8 +1245,9 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
 
         var posTs = TimeSpan.FromSeconds(trackElapsed);
         var durTs = TimeSpan.FromSeconds(trackDur);
+        LiveStageTimeText = $"{(int)posTs.TotalMinutes}:{posTs.Seconds:D2} / {(int)durTs.TotalMinutes}:{durTs.Seconds:D2}";
         string stationName = _activePlaybackStation?.DisplayName ?? "Radio";
-        SimulationStatusText = $"{stationName} · {(int)posTs.TotalMinutes}:{posTs.Seconds:D2} / {(int)durTs.TotalMinutes}:{durTs.Seconds:D2}";
+        SimulationStatusText = $"{stationName} · {LiveStageTimeText}";
     }
 
     private void OnSimulationPlayerStopped()
@@ -1905,11 +1978,31 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
             }
         }
 
-        Groups[0].Count = _allBanks.Count;
-        Groups[1].Count = music;
-        Groups[2].Count = mix;
-        Groups[3].Count = hosts;
-        Groups[4].Count = SongsInCurrentScopeCount();
+        _allGroups[0].Count = _allBanks.Count;
+        _allGroups[1].Count = music;
+        _allGroups[2].Count = mix;
+        _allGroups[3].Count = hosts;
+        _allGroups[4].Count = SongsInCurrentScopeCount();
+
+        var prev = SelectedGroup;
+        bool wasSuppress = _suppressStationClear;
+        _suppressStationClear = true;
+        try
+        {
+            Groups.Clear();
+            Groups.Add(_allGroups[0]);
+            for (int i = 1; i < _allGroups.Count; i++)
+            {
+                if (_allGroups[i].IsSongsView || _allGroups[i].Count > 0)
+                    Groups.Add(_allGroups[i]);
+            }
+            if (prev is not null && !Groups.Contains(prev))
+                SelectedGroup = Groups[0];
+        }
+        finally
+        {
+            _suppressStationClear = wasSuppress;
+        }
     }
 
     private static bool IsUnassignedHostBank(RadioBankItem bank) =>
@@ -2058,6 +2151,18 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
 
         if (tracks.Count == 0)
             return [];
+
+        tracks.Sort((a, b) =>
+        {
+            static int Rank(RadioStationTrack t)
+            {
+                if (!t.IsChatter && !t.Kind.Equals("Host", StringComparison.OrdinalIgnoreCase)) return 0;
+                if (t.Kind.Equals("Host", StringComparison.OrdinalIgnoreCase)) return 1;
+                return 2;
+            }
+            int r = Rank(a).CompareTo(Rank(b));
+            return r != 0 ? r : a.Number.CompareTo(b.Number);
+        });
 
         for (int i = 0; i < tracks.Count; i++)
         {

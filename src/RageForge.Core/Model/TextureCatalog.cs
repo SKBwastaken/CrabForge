@@ -62,6 +62,8 @@ public sealed class TextureCatalog
 
     public TtpfTexture? Find(ulong hash) => _map.TryGetValue(hash, out var e) ? e.Texture : null;
 
+    public (TtpfStore Store, TtpfTexture Texture)? FindEntry(ulong hash) => _map.TryGetValue(hash, out var e) ? e : null;
+
     public MipChain? Mips(ulong hash, uint maxDim, Func<TtpfFormat, bool> native)
     {
         if (!_map.TryGetValue(hash, out var e))

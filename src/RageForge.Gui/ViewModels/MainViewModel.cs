@@ -29,6 +29,14 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     private static readonly string ThemePath =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RageForge", "theme.txt");
 
+    private static readonly string ViewModePath =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RageForge", "viewmode.txt");
+
+    private static readonly string PreviewSizePath =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RageForge", "previewsize.txt");
+
+    private bool _hasExplicitViewMode;
+
     private readonly Stack<TreeNode> _back = new();
     private readonly Stack<TreeNode> _forward = new();
     private readonly TreeNode _favoritesRoot = new() { Kind = NodeKind.FavoritesRoot, Name = "Favorites" };
@@ -59,6 +67,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         World = new WorldViewModel(() => FolderPath, () => _all, ModelEntries, GetCatalogAsync, s => Status = s);
         Peds = new PedsViewModel(() => FolderPath, () => _all, GetCatalogAsync, s => Status = s);
         Models = new ModelsViewModel(() => _all, AnnotateFavorite, s => Status = s);
+        Textures = new TexturesViewModel(() => FolderPath, () => _all, () => _stores, AnnotateFavorite, s => Status = s);
         AudioLibrary = new AudioLibraryViewModel(FavoritesStore, () => FolderPath, () => _all, s => Status = s);
         Radio = new RadioViewModel(FavoritesStore, () => FolderPath, () => _all, s => Status = s, RadioCatalogStore.Get());
         Favorites = new FavoritesViewModel(FavoritesStore, () => FolderPath, () => _all, () => _stores);
@@ -66,6 +75,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         ModelPreview = new ModelPreviewViewModel(() => FolderPath, GetCatalogAsync, ModelEntries, FavoritesStore);
         ModelPreview.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is nameof(ModelPreviewViewModel.IsOpen) or nameof(ModelPreviewViewModel.ShowRelations) or nameof(ModelPreviewViewModel.CurrentRow))
+                HoveredRelation = null;
             if (e.PropertyName != nameof(ModelPreviewViewModel.IsOpen)) return;
             OnPropertyChanged(nameof(ShowModelPreviewPane));
             OnPropertyChanged(nameof(ShowPreviewPane));
@@ -189,6 +200,20 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             if (File.Exists(SettingsPath))
                 _folderPath = File.ReadAllText(SettingsPath).Trim();
             _isDark = File.Exists(ThemePath) && File.ReadAllText(ThemePath).Trim() == "dark";
+            if (File.Exists(ViewModePath))
+            {
+                var vmMode = File.ReadAllText(ViewModePath).Trim();
+                if (vmMode is "gallery" or "list")
+                {
+                    _isGalleryView = vmMode == "gallery";
+                    _hasExplicitViewMode = true;
+                }
+            }
+            if (File.Exists(PreviewSizePath)
+                && double.TryParse(File.ReadAllText(PreviewSizePath).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ps))
+            {
+                _hoverPreviewSize = Math.Clamp(ps, 120, 420);
+            }
         }
         catch (IOException)
         {
@@ -235,6 +260,13 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _modelsTypeColumnWidth = cols.ModelsTypeWidth;
         _modelsSizeColumnWidth = cols.ModelsSizeWidth;
         _modelsArchiveColumnWidth = cols.ModelsArchiveWidth;
+        _texturesShowFormatColumn = cols.TexturesShowFormat;
+        _texturesShowSizeColumn = cols.TexturesShowSize;
+        _texturesShowLocationColumn = cols.TexturesShowLocation;
+        _texturesNameColumnWidth = cols.TexturesNameWidth;
+        _texturesFormatColumnWidth = cols.TexturesFormatWidth;
+        _texturesSizeColumnWidth = cols.TexturesSizeWidth;
+        _texturesLocationColumnWidth = cols.TexturesLocationWidth;
         _audioShowGroupColumn = cols.AudioShowGroup;
         _audioShowTracksColumn = cols.AudioShowTracks;
         _audioShowLengthColumn = cols.AudioShowLength;
@@ -283,6 +315,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     public ModelsViewModel Models { get; }
 
+    public TexturesViewModel Textures { get; }
+
     public AudioLibraryViewModel AudioLibrary { get; }
 
     public RadioViewModel Radio { get; }
@@ -293,37 +327,63 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     public ModelPreviewViewModel ModelPreview { get; }
 
+    private int _lastModelsSubTab;
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane))]
+    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(IsModelsSection), nameof(ShowAudioPreviewPane), nameof(ShowModelPreviewPane), nameof(ShowPreviewPane))]
     private bool _isWorldMode;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane))]
+    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(IsModelsSection), nameof(ShowAudioPreviewPane), nameof(ShowModelPreviewPane), nameof(ShowPreviewPane))]
     private bool _isPedsMode;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsExplorerMode))]
+    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(IsModelsSection), nameof(ShowModelPreviewPane), nameof(ShowPreviewPane))]
     private bool _isModelsMode;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane))]
+    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane), nameof(ShowModelPreviewPane), nameof(ShowPreviewPane))]
+    private bool _isTexturesMode;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane), nameof(ShowModelPreviewPane), nameof(ShowPreviewPane))]
     private bool _isAudioMode;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane))]
+    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane), nameof(ShowModelPreviewPane), nameof(ShowPreviewPane))]
     private bool _isRadioMode;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane))]
+    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane), nameof(ShowModelPreviewPane), nameof(ShowPreviewPane))]
     private bool _isFavoritesMode;
 
     public bool ShowAudioPreviewPane => AudioPreview.IsOpen && (IsExplorerMode || IsAudioMode || IsRadioMode);
     public bool ShowModelPreviewPane => ModelPreview.IsOpen && (IsExplorerMode || IsModelsMode || IsFavoritesMode);
     public bool ShowPreviewPane => ShowAudioPreviewPane || ShowModelPreviewPane;
 
+    public bool IsModelsSection
+    {
+        get => IsModelsMode || IsWorldMode || IsPedsMode;
+        set
+        {
+            if (!value)
+            {
+                OnPropertyChanged(nameof(IsModelsSection));
+                return;
+            }
+            if (IsModelsSection) return;
+            switch (_lastModelsSubTab)
+            {
+                case 1: IsWorldMode = true; break;
+                case 2: IsPedsMode = true; break;
+                default: IsModelsMode = true; break;
+            }
+        }
+    }
+
     public bool IsExplorerMode
     {
-        get => !IsWorldMode && !IsPedsMode && !IsModelsMode && !IsAudioMode && !IsRadioMode && !IsFavoritesMode;
+        get => !IsWorldMode && !IsPedsMode && !IsModelsMode && !IsTexturesMode && !IsAudioMode && !IsRadioMode && !IsFavoritesMode;
         set
         {
             if (!value)
@@ -334,6 +394,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             IsWorldMode = false;
             IsPedsMode = false;
             IsModelsMode = false;
+            IsTexturesMode = false;
             IsAudioMode = false;
             IsRadioMode = false;
             IsFavoritesMode = false;
@@ -351,8 +412,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     partial void OnIsWorldModeChanged(bool value)
     {
         if (!value) return;
+        _lastModelsSubTab = 1;
         IsPedsMode = false;
         IsModelsMode = false;
+        IsTexturesMode = false;
         IsAudioMode = false;
         IsRadioMode = false;
         IsFavoritesMode = false;
@@ -362,8 +425,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     partial void OnIsPedsModeChanged(bool value)
     {
         if (!value) return;
+        _lastModelsSubTab = 2;
         IsWorldMode = false;
         IsModelsMode = false;
+        IsTexturesMode = false;
         IsAudioMode = false;
         IsRadioMode = false;
         IsFavoritesMode = false;
@@ -374,12 +439,27 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     partial void OnIsModelsModeChanged(bool value)
     {
         if (!value) return;
+        _lastModelsSubTab = 0;
         IsWorldMode = false;
         IsPedsMode = false;
+        IsTexturesMode = false;
         IsAudioMode = false;
         IsRadioMode = false;
         IsFavoritesMode = false;
         Models.Activate();
+        NotifyPreviewPaneVisibility();
+    }
+
+    partial void OnIsTexturesModeChanged(bool value)
+    {
+        if (!value) return;
+        IsWorldMode = false;
+        IsPedsMode = false;
+        IsModelsMode = false;
+        IsAudioMode = false;
+        IsRadioMode = false;
+        IsFavoritesMode = false;
+        Textures.Activate();
         NotifyPreviewPaneVisibility();
     }
 
@@ -389,6 +469,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IsWorldMode = false;
         IsPedsMode = false;
         IsModelsMode = false;
+        IsTexturesMode = false;
         IsRadioMode = false;
         IsFavoritesMode = false;
         AudioLibrary.Activate();
@@ -408,6 +489,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IsWorldMode = false;
         IsPedsMode = false;
         IsModelsMode = false;
+        IsTexturesMode = false;
         IsAudioMode = false;
         IsFavoritesMode = false;
         Radio.Activate();
@@ -422,6 +504,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IsWorldMode = false;
         IsPedsMode = false;
         IsModelsMode = false;
+        IsTexturesMode = false;
         IsAudioMode = false;
         IsRadioMode = false;
         Favorites.Refresh();
@@ -522,6 +605,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             AudioLibrary.RefreshTagsInPlace();
             Radio.RefreshTagsInPlace();
             Models.RefreshAnnotations();
+            Textures.RefreshAnnotations();
             if (IsExplorerMode)
                 Refresh();
         });
@@ -536,6 +620,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             AudioLibrary.RefreshTagsInPlace();
             Radio.RefreshTagsInPlace();
             Models.RefreshAnnotations();
+            Textures.RefreshAnnotations();
             if (IsExplorerMode)
                 Refresh();
         });
@@ -613,6 +698,19 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty] private ObservableCollection<ExtensionFilterChip> _extensionFilters = [];
     [ObservableProperty] private bool _hasExtensionFilters;
+    [ObservableProperty] private bool _hasOverflowExtensionFilters;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ExtensionFiltersMaxHeight), nameof(ExtensionFiltersToggleText))]
+    private bool _extensionFiltersExpanded;
+
+    public double ExtensionFiltersMaxHeight => ExtensionFiltersExpanded ? 240 : 28;
+    public string ExtensionFiltersToggleText => ExtensionFiltersExpanded ? "Less ▴" : "More ▾";
+
+    partial void OnExtensionFiltersChanged(ObservableCollection<ExtensionFilterChip> value)
+    {
+        HasOverflowExtensionFilters = value.Count > 6;
+        if (!HasOverflowExtensionFilters) ExtensionFiltersExpanded = false;
+    }
 
     partial void OnRowsChanged(ObservableCollection<RowItem> value) => RebuildGalleryRows();
     partial void OnGalleryColumnsChanged(int value) => RebuildGalleryRows();
@@ -692,6 +790,14 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private double _modelsSizeColumnWidth = 82;
     [ObservableProperty] private double _modelsArchiveColumnWidth = 155;
 
+    [ObservableProperty] private bool _texturesShowFormatColumn = true;
+    [ObservableProperty] private bool _texturesShowSizeColumn = true;
+    [ObservableProperty] private bool _texturesShowLocationColumn = true;
+    [ObservableProperty] private double _texturesNameColumnWidth = 230;
+    [ObservableProperty] private double _texturesFormatColumnWidth = 175;
+    [ObservableProperty] private double _texturesSizeColumnWidth = 82;
+    [ObservableProperty] private double _texturesLocationColumnWidth = 155;
+
     [ObservableProperty] private bool _audioShowGroupColumn = true;
     [ObservableProperty] private bool _audioShowTracksColumn = true;
     [ObservableProperty] private bool _audioShowLengthColumn = true;
@@ -743,7 +849,50 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private double _galleryTileSize = 148;
     [ObservableProperty] private bool _showAlphaGrid = true;
 
-    partial void OnIsGalleryViewChanged(bool value) => RebuildGalleryRows();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HoverPreviewCardWidth), nameof(IsPreviewSmall), nameof(IsPreviewMedium), nameof(IsPreviewLarge), nameof(IsPreviewXLarge))]
+    private double _hoverPreviewSize = 200;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHoverRelation))]
+    private ModelTextureRelation? _hoveredRelation;
+
+    public bool HasHoverRelation => HoveredRelation is not null;
+    public double HoverPreviewCardWidth => HoverPreviewSize + 16;
+    public bool IsPreviewSmall => Math.Abs(HoverPreviewSize - 140) < 1;
+    public bool IsPreviewMedium => Math.Abs(HoverPreviewSize - 200) < 1;
+    public bool IsPreviewLarge => Math.Abs(HoverPreviewSize - 280) < 1;
+    public bool IsPreviewXLarge => Math.Abs(HoverPreviewSize - 360) < 1;
+
+    [RelayCommand]
+    private void SetHoverPreviewSize(string? sizeStr)
+    {
+        if (!double.TryParse(sizeStr, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var size))
+            return;
+        HoverPreviewSize = Math.Clamp(size, 120, 420);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(PreviewSizePath)!);
+            File.WriteAllText(PreviewSizePath, HoverPreviewSize.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    partial void OnIsGalleryViewChanged(bool value)
+    {
+        _hasExplicitViewMode = true;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ViewModePath)!);
+            File.WriteAllText(ViewModePath, value ? "gallery" : "list");
+        }
+        catch (IOException)
+        {
+        }
+        RebuildGalleryRows();
+    }
 
     private void RebuildGalleryRows()
     {
@@ -997,6 +1146,14 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     partial void OnModelsSizeColumnWidthChanged(double value) => SaveColumnLayout();
     partial void OnModelsArchiveColumnWidthChanged(double value) => SaveColumnLayout();
 
+    partial void OnTexturesShowFormatColumnChanged(bool value) => SaveColumnLayout();
+    partial void OnTexturesShowSizeColumnChanged(bool value) => SaveColumnLayout();
+    partial void OnTexturesShowLocationColumnChanged(bool value) => SaveColumnLayout();
+    partial void OnTexturesNameColumnWidthChanged(double value) => SaveColumnLayout();
+    partial void OnTexturesFormatColumnWidthChanged(double value) => SaveColumnLayout();
+    partial void OnTexturesSizeColumnWidthChanged(double value) => SaveColumnLayout();
+    partial void OnTexturesLocationColumnWidthChanged(double value) => SaveColumnLayout();
+
     partial void OnAudioShowGroupColumnChanged(bool value) => SaveColumnLayout();
     partial void OnAudioShowTracksColumnChanged(bool value) => SaveColumnLayout();
     partial void OnAudioShowLengthColumnChanged(bool value) => SaveColumnLayout();
@@ -1155,6 +1312,13 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         ModelsTypeWidth = ModelsTypeColumnWidth,
         ModelsSizeWidth = ModelsSizeColumnWidth,
         ModelsArchiveWidth = ModelsArchiveColumnWidth,
+        TexturesShowFormat = TexturesShowFormatColumn,
+        TexturesShowSize = TexturesShowSizeColumn,
+        TexturesShowLocation = TexturesShowLocationColumn,
+        TexturesNameWidth = TexturesNameColumnWidth,
+        TexturesFormatWidth = TexturesFormatColumnWidth,
+        TexturesSizeWidth = TexturesSizeColumnWidth,
+        TexturesLocationWidth = TexturesLocationColumnWidth,
         AudioShowGroup = AudioShowGroupColumn,
         AudioShowTracks = AudioShowTracksColumn,
         AudioShowLength = AudioShowLengthColumn,
@@ -1567,6 +1731,9 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         if (root != FolderPath) return;
 
         _stores = catalog is not null ? [.. catalog.Stores] : [];
+        Textures.Invalidate();
+        if (IsTexturesMode)
+            Textures.Activate();
         _folderDirs = skeleton.FolderDirs;
         _archiveNodes.AddRange(skeleton.ArchiveNodes);
         _archivesRoot.Count = _archiveNodes.Count;
@@ -1824,6 +1991,9 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         if (root != FolderPath || task != _catalogTask) return;
 
         _stores = [.. catalog.Stores];
+        Textures.Invalidate();
+        if (IsTexturesMode)
+            Textures.Activate();
         if (merge.AffectedParents.Count == 0)
             return;
 
@@ -2172,10 +2342,13 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         if (node.Kind != NodeKind.Search)
             SearchText = string.Empty;
         _silentSearch = false;
-        if (node.Kind == NodeKind.TextureStore || node.Category == AssetCategory.TextureDicts)
-            IsGalleryView = true;
-        else if (node.Category is AssetCategory.Audio or AssetCategory.Video or AssetCategory.Configs or AssetCategory.UiText or AssetCategory.Shaders)
-            IsGalleryView = false;
+        if (!_hasExplicitViewMode)
+        {
+            if (node.Kind == NodeKind.TextureStore || node.Category == AssetCategory.TextureDicts)
+                IsGalleryView = true;
+            else if (node.Category is AssetCategory.Audio or AssetCategory.Video or AssetCategory.Configs or AssetCategory.UiText or AssetCategory.Shaders)
+                IsGalleryView = false;
+        }
         if (autoRefresh)
             Refresh();
     }
@@ -2706,6 +2879,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         AudioLibrary.RefreshTagsInPlace();
         Radio.RefreshTagsInPlace();
         Models.RefreshAnnotations();
+        Textures.RefreshAnnotations();
         if (touchedFolders)
             ApplyNotesToTree();
         if (IsFavoritesMode)
@@ -3235,6 +3409,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         AudioLibrary.Dispose();
         Radio.Dispose();
         Models.Dispose();
+        Textures.Dispose();
         World.Dispose();
         Peds.Dispose();
         _rowsCts?.Cancel();

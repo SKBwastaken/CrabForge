@@ -348,6 +348,11 @@ public static class BcPack
             uint word = 0;
             for (int q = 0; q < 4; q++)
                 word |= quadrantBits[q * 256 + (lanes[8 + q][i] & 0xFF)];
+            if (c0 < c1 && (word & (word >> 1) & 0x55555555u) != 0)
+            {
+                (c0, c1) = (c1, c0);
+                word ^= 0x55555555u;
+            }
             var block = blocks.AsSpan(i * 8, 8);
             System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(block, c0);
             System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(block[2..], c1);

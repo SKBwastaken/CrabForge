@@ -32,6 +32,23 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            var kind = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
+            if (kind == PointerUpdateKind.XButton1Pressed && Vm?.IsExplorerMode == true)
+            {
+                if (Vm.BackCommand.CanExecute(null))
+                    Vm.BackCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (kind == PointerUpdateKind.XButton2Pressed && Vm?.IsExplorerMode == true)
+            {
+                if (Vm.ForwardCommand.CanExecute(null))
+                    Vm.ForwardCommand.Execute(null);
+                e.Handled = true;
+            }
+        }, RoutingStrategies.Tunnel);
+
         MenuOpenFolder.Click += async (_, _) => await PickGameFolderAsync();
         MenuExit.Click += (_, _) => Close();
         MenuOpen.Click += (_, _) => Vm?.Open(Vm.SelectedRow);
@@ -161,6 +178,68 @@ public partial class MainWindow : Window
             else if (e.Key == Key.Delete) { UnfavoriteRow(r); e.Handled = true; }
             else if (e.Key == Key.F2) { await FavoriteRowAsync(r); e.Handled = true; }
         };
+        TexturesList.DoubleTapped += (_, _) =>
+        {
+            if (Vm is { } vm && TexturesList.SelectedItem is RowItem r)
+                vm.Open(r, vm.Textures.Items);
+        };
+        TexturesList.SelectionChanged += (_, _) =>
+        {
+            if (TexturesList.SelectedItem is RowItem r)
+                TexturesList.ScrollIntoView(r);
+        };
+        TextureExportPngButton.Click += async (_, _) => await ExportSelectedTexturePngAsync();
+        TextureCtxExportPng.Click += async (_, _) => await ExportSelectedTexturePngAsync();
+        TexturePopOutButton.Click += (_, _) =>
+        {
+            if (Vm is { Textures.SelectedItem: { } r } vm)
+                vm.Open(r, vm.Textures.Items);
+        };
+        TextureCtxOpen.Click += (_, _) =>
+        {
+            if (Vm is { } vm && TexturesList.SelectedItem is RowItem r)
+                vm.Open(r, vm.Textures.Items);
+        };
+        TextureRevealButton.Click += async (_, _) =>
+        {
+            if (Vm is { Textures.SelectedItem: { } r } vm)
+                await vm.RevealInArchiveAsync(r);
+        };
+        TextureCtxRevealInArchive.Click += async (_, _) =>
+        {
+            if (Vm is { } vm && TexturesList.SelectedItem is RowItem r)
+                await vm.RevealInArchiveAsync(r);
+        };
+        TextureCtxCopyName.Click += async (_, _) =>
+        {
+            if (TexturesList.SelectedItem is RowItem r && Clipboard is not null)
+                await Clipboard.SetTextAsync(r.DisplayName);
+        };
+        TextureCtxCopyHash.Click += async (_, _) =>
+        {
+            if (TexturesList.SelectedItem is RowItem r && Clipboard is not null)
+                await Clipboard.SetTextAsync(r.Texture?.HashHex ?? r.Name);
+        };
+        TextureCtxFavorite.Click += async (_, _) => await FavoriteRowAsync(TexturesList.SelectedItem as RowItem);
+        TextureCtxUnfavorite.Click += (_, _) => UnfavoriteRow(TexturesList.SelectedItem as RowItem);
+        TextureFavButton.Click += async (_, _) => await FavoriteRowAsync(Vm?.Textures.SelectedItem);
+        ModelCtxFavorite.Click += async (_, _) => await FavoriteRowAsync(ModelsList.SelectedItem as RowItem);
+        ModelCtxUnfavorite.Click += (_, _) => UnfavoriteRow(ModelsList.SelectedItem as RowItem);
+        ModelExportAllRelationsButton.Click += async (_, _) => await ExportAllModelRelationsPngAsync();
+        PedAutoRotateToggle.IsCheckedChanged += (_, _) => PedViewport.AutoRotate = PedAutoRotateToggle.IsChecked == true;
+        PedWireframeToggle.IsCheckedChanged += (_, _) => PedViewport.Wireframe = PedWireframeToggle.IsChecked == true;
+        PedTexturesToggle.IsCheckedChanged += (_, _) => PedViewport.ShowTextures = PedTexturesToggle.IsChecked == true;
+        PedLockCamToggle.IsCheckedChanged += (_, _) => PedViewport.LockCamera = PedLockCamToggle.IsChecked == true;
+        PedFirstPersonToggle.IsCheckedChanged += (_, _) =>
+        {
+            bool fp = PedFirstPersonToggle.IsChecked == true;
+            if (PedViewport.FirstPersonMode != fp)
+                PedViewport.FirstPersonMode = fp;
+            if (fp) PedViewport.Focus();
+        };
+        PedViewport.FirstPersonModeChanged += fp =>
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => PedFirstPersonToggle.IsChecked = fp);
+        PedResetCamButton.Click += (_, _) => PedViewport.ResetView(clearSaved: true);
         MenuCopyName.Click += async (_, _) => await CopyAsync(r => r.Name);
         CtxCopyName.Click += async (_, _) => await CopyAsync(r => r.Name);
         MenuCopyPath.Click += async (_, _) => await CopyAsync(r => Vm!.PathOf(r));
@@ -281,6 +360,23 @@ public partial class MainWindow : Window
                 () => FitModelsColumn("Archive", r => r.Location, 60, 1000)),
         };
         AttachWinTableColumns(ModelsHeaderBar, ModelsList, modelsColumns);
+
+        var texturesColumns = new[]
+        {
+            new WinColumnSpec("Name", ResizeTexturesNameHandle, null, null,
+                () => Vm?.TexturesNameColumnWidth ?? 230, w => { if (Vm is { } vm) vm.TexturesNameColumnWidth = w; }, 80, 1400,
+                () => FitTexturesColumn("Name", r => r.DisplayName, 80, 1400, extraPadding: 54)),
+            new WinColumnSpec("Format / Size", ResizeTexturesFormatHandle, () => Vm?.TexturesShowFormatColumn ?? true, v => { if (Vm is { } vm) vm.TexturesShowFormatColumn = v; },
+                () => Vm?.TexturesFormatColumnWidth ?? 175, w => { if (Vm is { } vm) vm.TexturesFormatColumnWidth = w; }, 70, 800,
+                () => FitTexturesColumn("Format / Size", r => r.Type, 70, 800, mono: true)),
+            new WinColumnSpec("Bytes", ResizeTexturesSizeHandle, () => Vm?.TexturesShowSizeColumn ?? true, v => { if (Vm is { } vm) vm.TexturesShowSizeColumn = v; },
+                () => Vm?.TexturesSizeColumnWidth ?? 82, w => { if (Vm is { } vm) vm.TexturesSizeColumnWidth = w; }, 50, 400,
+                () => FitTexturesColumn("Bytes", r => r.SizeText, 50, 400)),
+            new WinColumnSpec("Store / Archive", ResizeTexturesLocationHandle, () => Vm?.TexturesShowLocationColumn ?? true, v => { if (Vm is { } vm) vm.TexturesShowLocationColumn = v; },
+                () => Vm?.TexturesLocationColumnWidth ?? 155, w => { if (Vm is { } vm) vm.TexturesLocationColumnWidth = w; }, 60, 1000,
+                () => FitTexturesColumn("Store / Archive", r => r.Location, 60, 1000)),
+        };
+        AttachWinTableColumns(TexturesHeaderBar, TexturesList, texturesColumns);
 
         var audioColumns = new[]
         {
@@ -635,6 +731,19 @@ public partial class MainWindow : Window
                     if (FindInListBar.IsVisible)
                         UpdateFindMatches(jumpToNearest: false);
                 }
+                else if (e.PropertyName is nameof(MainViewModel.IsWorldMode)
+                    or nameof(MainViewModel.IsPedsMode)
+                    or nameof(MainViewModel.IsModelsMode)
+                    or nameof(MainViewModel.IsTexturesMode)
+                    or nameof(MainViewModel.IsAudioMode)
+                    or nameof(MainViewModel.IsRadioMode)
+                    or nameof(MainViewModel.IsFavoritesMode)
+                    or nameof(MainViewModel.IsExplorerMode))
+                {
+                    if (!vm.IsWorldMode && WorldViewport.FirstPersonMode) WorldViewport.FirstPersonMode = false;
+                    if (!vm.IsPedsMode && PedViewport.FirstPersonMode) PedViewport.FirstPersonMode = false;
+                    if (!vm.ShowModelPreviewPane && ModelPreviewViewport.FirstPersonMode) ModelPreviewViewport.FirstPersonMode = false;
+                }
                 else if (e.PropertyName is nameof(MainViewModel.ShowPreviewPane)
                     or nameof(MainViewModel.ShowAudioPreviewPane)
                     or nameof(MainViewModel.ShowModelPreviewPane))
@@ -706,23 +815,32 @@ public partial class MainWindow : Window
         }
     }
 
+    private RageForge.Gui.Controls.ModelViewport? ActiveFirstPersonViewport()
+    {
+        if (Vm is not { } vm) return null;
+        if (vm.IsWorldMode) return WorldViewport;
+        if (vm.IsPedsMode) return PedViewport;
+        if (vm.ShowModelPreviewPane) return ModelPreviewViewport;
+        return null;
+    }
+
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Source is not TextBox && Vm is { ModelPreview.IsOpen: true })
+        if (e.Source is not TextBox && ActiveFirstPersonViewport() is { } fpViewport)
         {
             if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.None)
             {
-                ModelPreviewViewport.FirstPersonMode = !ModelPreviewViewport.FirstPersonMode;
-                if (ModelPreviewViewport.FirstPersonMode)
-                    ModelPreviewViewport.Focus();
+                fpViewport.FirstPersonMode = !fpViewport.FirstPersonMode;
+                if (fpViewport.FirstPersonMode)
+                    fpViewport.Focus();
                 e.Handled = true;
                 return;
             }
-            if (ModelPreviewViewport.FirstPersonMode)
+            if (fpViewport.FirstPersonMode)
             {
                 if (e.Key == Key.Escape)
                 {
-                    ModelPreviewViewport.FirstPersonMode = false;
+                    fpViewport.FirstPersonMode = false;
                     e.Handled = true;
                 }
                 return;
@@ -735,14 +853,13 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (Vm is { } mode && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D5 or Key.D6 or Key.D7)
+        if (Vm is { } mode && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D5 or Key.D6)
         {
             if (e.Key == Key.D1) mode.IsExplorerMode = true;
-            else if (e.Key == Key.D2) mode.IsWorldMode = true;
-            else if (e.Key == Key.D3) mode.IsPedsMode = true;
-            else if (e.Key == Key.D4) mode.IsModelsMode = true;
-            else if (e.Key == Key.D5) mode.IsAudioMode = true;
-            else if (e.Key == Key.D6) mode.IsRadioMode = true;
+            else if (e.Key == Key.D2) mode.IsModelsSection = true;
+            else if (e.Key == Key.D3) mode.IsTexturesMode = true;
+            else if (e.Key == Key.D4) mode.IsAudioMode = true;
+            else if (e.Key == Key.D5) mode.IsRadioMode = true;
             else mode.IsFavoritesMode = true;
             e.Handled = true;
             return;
@@ -753,6 +870,11 @@ public partial class MainWindow : Window
             {
                 FavSearchBox.Focus();
                 FavSearchBox.SelectAll();
+            }
+            else if (Vm?.IsTexturesMode == true)
+            {
+                TextureSearchBox.Focus();
+                TextureSearchBox.SelectAll();
             }
             else if (Vm?.IsAudioMode == true)
             {
@@ -827,6 +949,54 @@ public partial class MainWindow : Window
                 PedList.ScrollIntoView(pedVm.Peds.Peds[next]);
                 e.Handled = true;
                 return;
+            }
+        }
+
+        if (Vm is { IsModelsMode: true } modelsVm && e.Source is not TextBox && e.KeyModifiers == KeyModifiers.None && modelsVm.Models.Items.Count > 0)
+        {
+            var kb = KeybindingsStore.Shared;
+            bool inGroups = IsInside(e.Source, ModelGroupList);
+            int delta = e.Key == kb.PrevFile || (!inGroups && e.Key == Key.Up) ? -1
+                : e.Key == kb.NextFile || (!inGroups && e.Key == Key.Down) ? 1 : 0;
+            if (delta != 0)
+            {
+                int cur = ModelsList.SelectedIndex;
+                int next = cur < 0 ? 0 : Math.Clamp(cur + delta, 0, modelsVm.Models.Items.Count - 1);
+                ModelsList.SelectedIndex = next;
+                ModelsList.ScrollIntoView(modelsVm.Models.Items[next]);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (Vm is { IsTexturesMode: true } texVm && e.Source is not TextBox && e.KeyModifiers == KeyModifiers.None)
+        {
+            var kb = KeybindingsStore.Shared;
+            if (texVm.Textures.HasDictionary && texVm.Textures.DictTextures.Count > 1
+                && (e.Key == kb.PrevSubItem || e.Key == kb.NextSubItem))
+            {
+                int curSub = texVm.Textures.SelectedDictTexture is { } curDt
+                    ? texVm.Textures.DictTextures.IndexOf(curDt)
+                    : 0;
+                int nextSub = Math.Clamp(curSub + (e.Key == kb.PrevSubItem ? -1 : 1), 0, texVm.Textures.DictTextures.Count - 1);
+                texVm.Textures.SelectedDictTexture = texVm.Textures.DictTextures[nextSub];
+                e.Handled = true;
+                return;
+            }
+            if (texVm.Textures.Items.Count > 0)
+            {
+                bool inSidebar = IsInside(e.Source, TextureGroupList) || IsInside(e.Source, TextureStoreList);
+                int delta = e.Key == kb.PrevFile || (!inSidebar && e.Key == Key.Up) ? -1
+                    : e.Key == kb.NextFile || (!inSidebar && e.Key == Key.Down) ? 1 : 0;
+                if (delta != 0)
+                {
+                    int cur = TexturesList.SelectedIndex;
+                    int next = cur < 0 ? 0 : Math.Clamp(cur + delta, 0, texVm.Textures.Items.Count - 1);
+                    TexturesList.SelectedIndex = next;
+                    TexturesList.ScrollIntoView(texVm.Textures.Items[next]);
+                    e.Handled = true;
+                    return;
+                }
             }
         }
 
@@ -1193,6 +1363,13 @@ public partial class MainWindow : Window
     {
         if (Vm is not { Models.Items.Count: > 0 } vm) return null;
         return FitWidthToLongest(header, vm.Models.Items, selector, min, max, mono, extraPadding);
+    }
+
+    private double? FitTexturesColumn(string header, Func<RowItem, string?> selector, double min, double max,
+        bool mono = false, double extraPadding = 20)
+    {
+        if (Vm is not { Textures.Items.Count: > 0 } vm) return null;
+        return FitWidthToLongest(header, vm.Textures.Items, selector, min, max, mono, extraPadding);
     }
 
     private double? FitAudioColumn(string header, Func<AudioRowItem, string?> selector, double min, double max,
@@ -2064,6 +2241,103 @@ public partial class MainWindow : Window
         });
         if (file?.TryGetLocalPath() is { } path)
             await vm.AudioPreview.ExportSelectedWavAsync(path);
+    }
+
+    private async Task ExportSelectedTexturePngAsync()
+    {
+        if (Vm is not { Textures.CanExportPng: true } vm) return;
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export Texture as PNG",
+            SuggestedFileName = vm.Textures.SuggestedExportFileName(),
+            DefaultExtension = "png",
+            FileTypeChoices = [new FilePickerFileType("PNG Image") { Patterns = ["*.png"] }],
+        });
+        if (file?.TryGetLocalPath() is { } path)
+            await vm.Textures.ExportPngAsync(path);
+    }
+
+    private void OnRelationItemPointerEntered(object? sender, PointerEventArgs e)
+    {
+        if (Vm is not { } vm || sender is not Control { DataContext: ModelTextureRelation rel })
+            return;
+        vm.HoveredRelation = rel;
+        _ = rel.EnsureThumbnailAsync();
+        PositionRelationHoverCard(e);
+    }
+
+    private void OnRelationItemPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (Vm?.HoveredRelation is not null)
+            PositionRelationHoverCard(e);
+    }
+
+    private void OnRelationItemPointerExited(object? sender, PointerEventArgs e)
+    {
+        if (Vm is { } vm && sender is Control { DataContext: ModelTextureRelation rel }
+            && ReferenceEquals(vm.HoveredRelation, rel))
+        {
+            vm.HoveredRelation = null;
+        }
+    }
+
+    private void PositionRelationHoverCard(PointerEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        var pos = e.GetPosition(HoverOverlayCanvas);
+        double cardW = vm.HoverPreviewCardWidth;
+        double cardH = vm.HoverPreviewSize + 72;
+        double maxW = Math.Max(cardW + 16, Bounds.Width);
+        double maxH = Math.Max(cardH + 16, Bounds.Height);
+
+        // Place cleanly to the left of the cursor so it never covers the Relations list or right edge
+        double x = pos.X - cardW - 18;
+        if (x < 8)
+            x = Math.Min(pos.X + 18, maxW - cardW - 8);
+        double y = Math.Clamp(pos.Y - cardH * 0.5, 8, maxH - cardH - 8);
+
+        Canvas.SetLeft(RelationHoverCard, x);
+        Canvas.SetTop(RelationHoverCard, y);
+    }
+
+    private async void OnExportRelationPngClick(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm || sender is not Control { DataContext: ModelTextureRelation rel } || !rel.CanExport)
+            return;
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export Referenced Texture as PNG",
+            SuggestedFileName = $"{rel.Role.ToLowerInvariant()}_{rel.SafeFileStem}.png",
+            DefaultExtension = "png",
+            FileTypeChoices = [new FilePickerFileType("PNG Image") { Patterns = ["*.png"] }],
+        });
+        if (file?.TryGetLocalPath() is not { } path) return;
+        bool ok = await vm.ModelPreview.ExportRelationPngAsync(rel, path);
+        vm.Status = ok ? $"Exported texture: {path}" : "Could not decode this texture.";
+    }
+
+    private void OnOpenRelationTextureClick(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm || sender is not Control { DataContext: ModelTextureRelation { Hash: { } hash } })
+            return;
+        vm.Textures.FocusTextureHash(hash);
+        vm.IsTexturesMode = true;
+    }
+
+    private async Task ExportAllModelRelationsPngAsync()
+    {
+        if (Vm is not { ModelPreview.CanExportAllRelations: true } vm) return;
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Select Output Folder for Referenced Model Textures",
+            AllowMultiple = false,
+        });
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } dir) return;
+        vm.Status = "Exporting model textures as PNG...";
+        int exported = await vm.ModelPreview.ExportAllRelationsPngAsync(dir);
+        vm.Status = exported > 0
+            ? $"Exported {exported:N0} texture(s) to {dir}"
+            : "No decodable textures could be exported.";
     }
 
     private async Task CopyAsync(Func<RowItem, string> pick)

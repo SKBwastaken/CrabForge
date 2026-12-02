@@ -114,11 +114,25 @@
 
         <Style Selector="ToggleButton.chip">
             <Setter Property="Height" Value="24" />
-            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Padding" Value="9,0" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="ToggleButton.chip:checked /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RfAccent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource RfAccent}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="ToggleButton.chip:checked">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style Selector="Button.accent">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
         </Style>
 
         <Style Selector="Button.dialog">

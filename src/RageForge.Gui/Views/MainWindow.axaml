@@ -17,6 +17,7 @@
         <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}" />
     </Window.KeyBindings>
 
+    <Panel>
     <DockPanel>
 
         <Menu DockPanel.Dock="Top" Background="{DynamicResource RfChrome}" Padding="2,0">
@@ -56,6 +57,20 @@
                     <MenuItem Header="_Reset Columns" Command="{Binding ResetColumnsCommand}" />
                 </MenuItem>
                 <MenuItem Header="Custom _Tags" Name="MenuTagVisibility" />
+                <MenuItem Header="Hover _Preview Size">
+                    <MenuItem Header="_Small (140 px)" ToggleType="Radio" GroupName="HoverPreviewSize"
+                              IsChecked="{Binding IsPreviewSmall, Mode=OneWay}"
+                              Command="{Binding SetHoverPreviewSizeCommand}" CommandParameter="140" />
+                    <MenuItem Header="_Medium (200 px)" ToggleType="Radio" GroupName="HoverPreviewSize"
+                              IsChecked="{Binding IsPreviewMedium, Mode=OneWay}"
+                              Command="{Binding SetHoverPreviewSizeCommand}" CommandParameter="200" />
+                    <MenuItem Header="_Large (280 px)" ToggleType="Radio" GroupName="HoverPreviewSize"
+                              IsChecked="{Binding IsPreviewLarge, Mode=OneWay}"
+                              Command="{Binding SetHoverPreviewSizeCommand}" CommandParameter="280" />
+                    <MenuItem Header="_Extra Large (360 px)" ToggleType="Radio" GroupName="HoverPreviewSize"
+                              IsChecked="{Binding IsPreviewXLarge, Mode=OneWay}"
+                              Command="{Binding SetHoverPreviewSizeCommand}" CommandParameter="360" />
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="_Time of Day">
                     <MenuItem Header="_Dawn" ToggleType="Radio" GroupName="TimeOfDay" IsChecked="{Binding World.IsDawn, Mode=OneWay}"
@@ -107,37 +122,31 @@
                         <TextBlock Text="Explorer" VerticalAlignment="Center" />
                     </StackPanel>
                 </ToggleButton>
-                <ToggleButton Classes="mode" IsChecked="{Binding IsWorldMode}" ToolTip.Tip="Walk the map and interiors in 3D (Ctrl+2)">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Classes="icon" Text="&#xE909;" />
-                        <TextBlock Text="World" VerticalAlignment="Center" />
-                    </StackPanel>
-                </ToggleButton>
-                <ToggleButton Classes="mode" IsChecked="{Binding IsPedsMode}" ToolTip.Tip="Characters and animals assembled in 3D (Ctrl+3)">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Classes="icon" Text="&#xE77B;" />
-                        <TextBlock Text="Peds" VerticalAlignment="Center" />
-                    </StackPanel>
-                </ToggleButton>
-                <ToggleButton Classes="mode" IsChecked="{Binding IsModelsMode}" ToolTip.Tip="Browse props, vehicles, weapons and other 3D models by category (Ctrl+4)">
+                <ToggleButton Classes="mode" IsChecked="{Binding IsModelsSection}" ToolTip.Tip="Browse 3D models, walk the world map, and inspect characters (Ctrl+2)">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="icon" Text="&#xE7B8;" />
                         <TextBlock Text="Models" VerticalAlignment="Center" />
                     </StackPanel>
                 </ToggleButton>
-                <ToggleButton Classes="mode" IsChecked="{Binding IsAudioMode}" ToolTip.Tip="Automatically grouped audio browser (Ctrl+5)">
+                <ToggleButton Classes="mode" IsChecked="{Binding IsTexturesMode}" ToolTip.Tip="Browse .ttpf stores, #td dictionaries, and PNG textures (Ctrl+3)">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="icon" Text="&#xEB9F;" />
+                        <TextBlock Text="Textures" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton Classes="mode" IsChecked="{Binding IsAudioMode}" ToolTip.Tip="Automatically grouped audio browser (Ctrl+4)">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="icon" Text="&#xE8D6;" />
                         <TextBlock Text="Audio" VerticalAlignment="Center" />
                     </StackPanel>
                 </ToggleButton>
-                <ToggleButton Classes="mode" IsChecked="{Binding IsRadioMode}" ToolTip.Tip="Radio stations, banks, and tracks (Ctrl+6)">
+                <ToggleButton Classes="mode" IsChecked="{Binding IsRadioMode}" ToolTip.Tip="Radio stations, banks, and tracks (Ctrl+5)">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="icon" Text="&#xE7F4;" />
                         <TextBlock Text="Radio" VerticalAlignment="Center" />
                     </StackPanel>
                 </ToggleButton>
-                <ToggleButton Classes="mode" IsChecked="{Binding IsFavoritesMode}" ToolTip.Tip="Saved favorites (Ctrl+7)">
+                <ToggleButton Classes="mode" IsChecked="{Binding IsFavoritesMode}" ToolTip.Tip="Saved favorites (Ctrl+6)">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="icon" Text="&#xE735;" />
                         <TextBlock Text="Favorites" VerticalAlignment="Center" />
@@ -213,6 +222,53 @@
             </Grid.ColumnDefinitions>
 
         <Panel Grid.Column="0">
+        <Panel IsVisible="{Binding IsModelsSection}">
+            <Grid RowDefinitions="Auto,*">
+                <!-- Models Sub-Tab Bar -->
+                <Border Grid.Row="0" Background="{DynamicResource RfChrome}"
+                        BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="10,6">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
+                            <ToggleButton Classes="pill" Height="26" Padding="12,0"
+                                          IsChecked="{Binding IsModelsMode}"
+                                          ToolTip.Tip="Browse props, vehicles, weapons, and other 3D models by category">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Classes="icon" Text="&#xE7B8;" FontSize="12" />
+                                    <TextBlock Text="Browse" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton Classes="pill" Height="26" Padding="12,0"
+                                          IsChecked="{Binding IsWorldMode}"
+                                          ToolTip.Tip="Walk the map and interiors in 3D">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Classes="icon" Text="&#xE909;" FontSize="12" />
+                                    <TextBlock Text="World" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton Classes="pill" Height="26" Padding="12,0"
+                                          IsChecked="{Binding IsPedsMode}"
+                                          ToolTip.Tip="Characters and animals assembled in 3D">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Classes="icon" Text="&#xE77B;" FontSize="12" />
+                                    <TextBlock Text="Peds" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock Text="W/S browse · F First Person · Double-click Viewer"
+                                       IsVisible="{Binding IsModelsMode}"
+                                       Foreground="{DynamicResource RfSubtle}" FontSize="11" />
+                            <TextBlock Text="W/S browse · F First Person · Double-click reset view"
+                                       IsVisible="{Binding IsPedsMode}"
+                                       Foreground="{DynamicResource RfSubtle}" FontSize="11" />
+                            <TextBlock Text="WASD move · F First Person · Wheel speed"
+                                       IsVisible="{Binding IsWorldMode}"
+                                       Foreground="{DynamicResource RfSubtle}" FontSize="11" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Panel Grid.Row="1">
         <Panel IsVisible="{Binding IsWorldMode}">
         <Grid ColumnDefinitions="260,Auto,*" DataContext="{Binding World}" x:DataType="vm:WorldViewModel">
             <DockPanel Grid.Column="0" Background="{DynamicResource RfSurface}">
@@ -300,12 +356,31 @@
                 <c:ModelViewport Name="PedViewport" Meshes="{Binding Meshes}" />
                 <ProgressBar IsVisible="{Binding IsLoading}" IsIndeterminate="True" Width="220" Height="4" MinHeight="4"
                              VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,12,0,0" />
-                <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Background="#99000000" Padding="10,5" IsHitTestVisible="False">
-                    <StackPanel>
-                        <TextBlock Text="{Binding Info}" Foreground="White" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="Left drag: rotate · Right drag: pan · Wheel: zoom · Double-click: reset"
-                                   Foreground="#B0FFFFFF" FontSize="11" />
-                    </StackPanel>
+                <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Background="#B3000000" Padding="10,6">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock Text="{Binding Info}" Foreground="White" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="Left drag: rotate · Right drag: pan · Wheel: zoom · F: First Person · Double-click: reset"
+                                       Foreground="#B0FFFFFF" FontSize="11" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <ComboBox ItemsSource="{Binding GeometryOptions}" SelectedItem="{Binding SelectedGeometry}"
+                                      IsVisible="{Binding HasGeometrySelector}" Height="24" MinWidth="125" FontSize="11"
+                                      VerticalAlignment="Center" ToolTip.Tip="Isolate a single mesh layer or show all" />
+                            <ToggleButton Name="PedAutoRotateToggle" Classes="pill" Content="Rotate" Height="24" Padding="8,0" FontSize="11"
+                                          ToolTip.Tip="Toggle turntable auto-rotation" />
+                            <ToggleButton Name="PedWireframeToggle" Classes="pill" Content="Wire" Height="24" Padding="8,0" FontSize="11"
+                                          ToolTip.Tip="Toggle wireframe overlay" />
+                            <ToggleButton Name="PedTexturesToggle" Classes="pill" Content="Textures" Height="24" Padding="8,0" FontSize="11"
+                                          IsChecked="True" ToolTip.Tip="Toggle textures" />
+                            <ToggleButton Name="PedLockCamToggle" Classes="pill" Content="Lock Cam" Height="24" Padding="8,0" FontSize="11"
+                                          ToolTip.Tip="Keep camera angle when switching characters" />
+                            <ToggleButton Name="PedFirstPersonToggle" Classes="pill" Content="First Person (F)" Height="24" Padding="8,0" FontSize="11"
+                                          ToolTip.Tip="Toggle First-Person camera (F)" />
+                            <Button Name="PedResetCamButton" Classes="compact" Content="Reset" Height="24" Padding="8,0" FontSize="11"
+                                    ToolTip.Tip="Reset camera" />
+                        </StackPanel>
+                    </Grid>
                 </Border>
             </Panel>
         </Grid>
@@ -342,15 +417,50 @@
                 <DockPanel Grid.Column="2">
                     <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
                             BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="8,6">
-                        <Grid ColumnDefinitions="*,150,Auto">
-                            <TextBox Grid.Column="0" Name="ModelSearchBox" Text="{Binding Search}"
-                                     PlaceholderText="Filter models by name, type, archive, or offset (0x...)..."
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                            <TextBox Grid.Column="0" Name="ModelSearchBox" Text="{Binding Search}" Height="28"
+                                     PlaceholderText="{Binding SearchPlaceholder}"
                                      VerticalContentAlignment="Center" />
-                            <ComboBox Grid.Column="1" Margin="8,0" HorizontalAlignment="Stretch"
-                                      ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortBy}"
-                                      ToolTip.Tip="Sort model resources" />
-                            <TextBlock Grid.Column="2" Text="{Binding ListInfo}" Foreground="{DynamicResource RfSubtle}"
-                                       VerticalAlignment="Center" FontSize="11" />
+                            <Border Grid.Column="1" Background="{DynamicResource RfAccent}" CornerRadius="11"
+                                    Padding="9,0" Height="22" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    IsVisible="{Binding HasActiveFilterChip}">
+                                <TextBlock Text="{Binding ActiveFilterBadge}" Foreground="White"
+                                           FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </Border>
+                            <Button Grid.Column="2" Classes="compact" Content="Clear" Height="26" Margin="6,0,0,0"
+                                    Command="{Binding ClearFiltersCommand}" IsVisible="{Binding HasActiveFilters}"
+                                    ToolTip.Tip="Clear search and type filter" />
+                            <TextBlock Grid.Column="3" Text="{Binding ListInfo}" Foreground="{DynamicResource RfSubtle}"
+                                       VerticalAlignment="Center" FontSize="11" Margin="10,0,0,0" />
+                        </Grid>
+                    </Border>
+
+                    <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
+                            BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1"
+                            Padding="8,4" IsVisible="{Binding HasFilterChips}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <ItemsControl Grid.Column="0" ItemsSource="{Binding FilterChips}"
+                                          MaxHeight="{Binding FilterChipsMaxHeight}" ClipToBounds="True">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="m:ExtensionFilterChip">
+                                        <ToggleButton Classes="chip" Margin="0,2,4,2" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                      Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Models.SelectFilterChipCommand}"
+                                                      CommandParameter="{Binding Key}"
+                                                      Content="{Binding DisplayText}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ToggleButton Grid.Column="1" Classes="pill" Height="24" Padding="8,0" FontSize="11"
+                                          VerticalAlignment="Top" Margin="0,2,0,0"
+                                          IsChecked="{Binding FilterChipsExpanded}"
+                                          Content="{Binding FilterChipsToggleText}"
+                                          IsVisible="{Binding HasOverflowChips}"
+                                          ToolTip.Tip="Expand or collapse all filter chips" />
                         </Grid>
                     </Border>
 
@@ -358,7 +468,11 @@
                             Background="{DynamicResource RfSurface}" ClipToBounds="True">
                         <StackPanel Name="ModelsHeaderBar" Orientation="Horizontal" Background="Transparent">
                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).ModelsNameColumnWidth}" ColumnDefinitions="*,6">
-                                <TextBlock Text="Name" FontWeight="SemiBold" Padding="10,6" />
+                                <Button Background="Transparent" BorderThickness="0" Padding="10,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        FontWeight="SemiBold" Content="{Binding NameHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Name"
+                                        ToolTip.Tip="Click to sort by Name" />
                                 <Border Name="ResizeModelsNameHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
                                         ToolTip.Tip="Drag to resize · Double-click to auto-fit">
                                     <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
@@ -366,7 +480,11 @@
                             </Grid>
                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).ModelsTypeColumnWidth}"
                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).ModelsShowTypeColumn}" ColumnDefinitions="*,6">
-                                <TextBlock Text="Type" FontWeight="SemiBold" Padding="6,6" />
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        FontWeight="SemiBold" Content="{Binding TypeHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Type"
+                                        ToolTip.Tip="Click to sort by Type" />
                                 <Border Name="ResizeModelsTypeHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
                                         ToolTip.Tip="Drag to resize · Double-click to auto-fit">
                                     <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
@@ -374,7 +492,11 @@
                             </Grid>
                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).ModelsSizeColumnWidth}"
                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).ModelsShowSizeColumn}" ColumnDefinitions="*,6">
-                                <TextBlock Text="Size" FontWeight="SemiBold" Padding="6,6" TextAlignment="Right" />
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Right"
+                                        FontWeight="SemiBold" Content="{Binding SizeHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Size (Largest)"
+                                        ToolTip.Tip="Click to sort by Size" />
                                 <Border Name="ResizeModelsSizeHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
                                         ToolTip.Tip="Drag to resize · Double-click to auto-fit">
                                     <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
@@ -382,7 +504,11 @@
                             </Grid>
                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).ModelsArchiveColumnWidth}"
                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).ModelsShowArchiveColumn}" ColumnDefinitions="*,6">
-                                <TextBlock Text="Archive" FontWeight="SemiBold" Padding="6,6" TextTrimming="CharacterEllipsis" />
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        FontWeight="SemiBold" Content="{Binding ArchiveHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Location"
+                                        ToolTip.Tip="Click to sort by Archive" />
                                 <Border Name="ResizeModelsArchiveHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
                                         ToolTip.Tip="Drag to resize · Double-click to auto-fit">
                                     <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
@@ -391,6 +517,7 @@
                         </StackPanel>
                     </Border>
 
+                    <Panel>
                     <ListBox Name="ModelsList" Classes="details" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
                              SelectionMode="Multiple" Background="{DynamicResource RfSurface}"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto">
@@ -399,6 +526,9 @@
                                 <MenuItem Header="Open" Name="ModelCtxOpen" FontWeight="SemiBold" />
                                 <MenuItem Header="Reveal in Archive" Name="ModelCtxRevealInArchive" />
                                 <MenuItem Header="Export .glb..." Name="ModelCtxExportGlb" />
+                                <Separator />
+                                <MenuItem Header="Add / Rename Favorite..." Name="ModelCtxFavorite" />
+                                <MenuItem Header="Remove from Favorites" Name="ModelCtxUnfavorite" />
                                 <Separator />
                                 <MenuItem Header="Copy Name" Name="ModelCtxCopyName" />
                             </ContextMenu>
@@ -435,6 +565,340 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <StackPanel IsVisible="{Binding IsEmptyState}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                        <TextBlock Text="No 3D models match your current filter." Foreground="{DynamicResource RfSubtle}"
+                                   HorizontalAlignment="Center" />
+                        <Button Classes="compact" Content="Reset Filters" Command="{Binding ClearFiltersCommand}"
+                                HorizontalAlignment="Center" IsVisible="{Binding HasActiveFilters}" />
+                    </StackPanel>
+                    </Panel>
+                </DockPanel>
+            </Grid>
+        </Panel>
+                </Panel>
+            </Grid>
+        </Panel>
+
+        <Panel IsVisible="{Binding IsTexturesMode}">
+            <Grid ColumnDefinitions="260,Auto,*,Auto,360" DataContext="{Binding Textures}" x:DataType="vm:TexturesViewModel">
+                <!-- Left Sidebar: Groups + .ttpf Stores -->
+                <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" Background="{DynamicResource RfSurface}">
+                    <StackPanel Grid.Row="0">
+                        <Border Background="{DynamicResource RfChrome}"
+                                BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="8,7">
+                            <TextBlock Text="Texture Groups" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </Border>
+                        <ListBox Name="TextureGroupList" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}"
+                                 Classes="details" Background="{DynamicResource RfSurface}" Padding="2,4">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TextureGroupNode">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,3" Background="Transparent"
+                                          ToolTip.Tip="{Binding Description}">
+                                        <TextBlock Grid.Column="0" Classes="icon" Text="{Binding Glyph}" Foreground="{DynamicResource RfGlyph}"
+                                                   VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Count, StringFormat=\{0:N0\}}"
+                                                   Foreground="{DynamicResource RfSubtle}" FontFamily="{StaticResource RfMono}"
+                                                   FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+
+                    <Border Grid.Row="1" Height="1" Background="{DynamicResource RfBorder}" Margin="0,4,0,0"
+                            IsVisible="{Binding HasStores}" />
+
+                    <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*" Margin="0" IsVisible="{Binding HasStores}">
+                        <Border Grid.Row="0" Background="{DynamicResource RfChrome}"
+                                BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="8,6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text=".ttpf Stores" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding StoreCount, StringFormat=\{0:N0\}}"
+                                           Foreground="{DynamicResource RfSubtle}" FontFamily="{StaticResource RfMono}"
+                                           FontSize="11" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <TextBox Grid.Row="1" Text="{Binding StoreSearch}" PlaceholderText="Filter .ttpf stores..."
+                                 VerticalContentAlignment="Center" Margin="8,6,8,4" />
+                        <ListBox Grid.Row="2" Name="TextureStoreList" ItemsSource="{Binding StoreNodes}" SelectedItem="{Binding SelectedStore}"
+                                 Classes="details" Background="{DynamicResource RfSurface}" Padding="2,2">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TextureGroupNode">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,2" Background="Transparent"
+                                          ToolTip.Tip="{Binding Description}">
+                                        <TextBlock Grid.Column="0" Classes="icon" Text="{Binding Glyph}" Foreground="{DynamicResource RfGlyph}"
+                                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Count, StringFormat=\{0:N0\}}"
+                                                   Foreground="{DynamicResource RfSubtle}" FontFamily="{StaticResource RfMono}"
+                                                   FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Grid>
+
+                <GridSplitter Grid.Column="1" Width="1" Background="{DynamicResource RfBorder}" ResizeDirection="Columns" />
+
+                <!-- Center: Filterable Texture List -->
+                <DockPanel Grid.Column="2">
+                    <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
+                            BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="8,6">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                            <TextBox Grid.Column="0" Name="TextureSearchBox" Text="{Binding Search}" Height="28"
+                                     PlaceholderText="{Binding SearchPlaceholder}"
+                                     VerticalContentAlignment="Center" />
+                            <Border Grid.Column="1" Background="{DynamicResource RfAccent}" CornerRadius="11"
+                                    Padding="9,0" Height="22" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    IsVisible="{Binding HasActiveFilterChip}">
+                                <TextBlock Text="{Binding ActiveFilterBadge}" Foreground="White"
+                                           FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </Border>
+                            <Button Grid.Column="2" Classes="compact" Content="Clear" Height="26" Margin="6,0,0,0"
+                                    Command="{Binding ClearFiltersCommand}" IsVisible="{Binding HasActiveFilters}"
+                                    ToolTip.Tip="Clear search and format filter" />
+                            <TextBlock Grid.Column="3" Text="{Binding ListInfo}" Foreground="{DynamicResource RfSubtle}"
+                                       VerticalAlignment="Center" FontSize="11" Margin="10,0,0,0" />
+                        </Grid>
+                    </Border>
+
+                    <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
+                            BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1"
+                            Padding="8,4" IsVisible="{Binding HasFilterChips}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <ItemsControl Grid.Column="0" ItemsSource="{Binding FilterChips}"
+                                          MaxHeight="{Binding FilterChipsMaxHeight}" ClipToBounds="True">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="m:ExtensionFilterChip">
+                                        <ToggleButton Classes="chip" Margin="0,2,4,2" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                      Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Textures.SelectFilterChipCommand}"
+                                                      CommandParameter="{Binding Key}"
+                                                      Content="{Binding DisplayText}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ToggleButton Grid.Column="1" Classes="pill" Height="24" Padding="8,0" FontSize="11"
+                                          VerticalAlignment="Top" Margin="0,2,0,0"
+                                          IsChecked="{Binding FilterChipsExpanded}"
+                                          Content="{Binding FilterChipsToggleText}"
+                                          IsVisible="{Binding HasOverflowChips}"
+                                          ToolTip.Tip="Expand or collapse all format filter chips" />
+                        </Grid>
+                    </Border>
+
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1"
+                            Background="{DynamicResource RfSurface}" ClipToBounds="True">
+                        <StackPanel Name="TexturesHeaderBar" Orientation="Horizontal" Background="Transparent">
+                            <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesNameColumnWidth}" ColumnDefinitions="*,6">
+                                <Button Background="Transparent" BorderThickness="0" Padding="10,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        FontWeight="SemiBold" Content="{Binding NameHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Name"
+                                        ToolTip.Tip="Click to sort by Name" />
+                                <Border Name="ResizeTexturesNameHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
+                                        ToolTip.Tip="Drag to resize · Double-click to auto-fit">
+                                    <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
+                                </Border>
+                            </Grid>
+                            <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesFormatColumnWidth}"
+                                  IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesShowFormatColumn}" ColumnDefinitions="*,6">
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        FontWeight="SemiBold" Content="{Binding FormatHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Type / Format"
+                                        ToolTip.Tip="Click to sort by Format" />
+                                <Border Name="ResizeTexturesFormatHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
+                                        ToolTip.Tip="Drag to resize · Double-click to auto-fit">
+                                    <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
+                                </Border>
+                            </Grid>
+                            <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesSizeColumnWidth}"
+                                  IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesShowSizeColumn}" ColumnDefinitions="*,6">
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Right"
+                                        FontWeight="SemiBold" Content="{Binding SizeHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Size (Largest)"
+                                        ToolTip.Tip="Click to sort by Size" />
+                                <Border Name="ResizeTexturesSizeHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
+                                        ToolTip.Tip="Drag to resize · Double-click to auto-fit">
+                                    <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
+                                </Border>
+                            </Grid>
+                            <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesLocationColumnWidth}"
+                                  IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesShowLocationColumn}" ColumnDefinitions="*,6">
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        FontWeight="SemiBold" Content="{Binding LocationHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Location"
+                                        ToolTip.Tip="Click to sort by Store / Archive" />
+                                <Border Name="ResizeTexturesLocationHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
+                                        ToolTip.Tip="Drag to resize · Double-click to auto-fit">
+                                    <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Panel>
+                    <ListBox Name="TexturesList" Classes="details" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+                             Background="{DynamicResource RfSurface}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Open in Viewer" Name="TextureCtxOpen" FontWeight="SemiBold" />
+                                <MenuItem Header="Export .png..." Name="TextureCtxExportPng" />
+                                <MenuItem Header="Reveal in Archive" Name="TextureCtxRevealInArchive" />
+                                <Separator />
+                                <MenuItem Header="Add / Rename Favorite..." Name="TextureCtxFavorite" />
+                                <MenuItem Header="Remove from Favorites" Name="TextureCtxUnfavorite" />
+                                <Separator />
+                                <MenuItem Header="Copy Name" Name="TextureCtxCopyName" />
+                                <MenuItem Header="Copy Hash" Name="TextureCtxCopyHash" />
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="m:RowItem">
+                                <Grid Background="{Binding TagRowBrush}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesNameColumnWidth}"
+                                              ColumnDefinitions="Auto,Auto,*" ClipToBounds="True">
+                                            <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="#FFF59E0B"
+                                                       IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" Margin="6,0,4,0" />
+                                            <TextBlock Grid.Column="1" Classes="icon" Text="{Binding Glyph}" FontSize="13"
+                                                       Foreground="{DynamicResource RfFileGlyph}" VerticalAlignment="Center" Margin="6,0,7,0" />
+                                            <TextBlock Grid.Column="2" Text="{Binding DisplayName}" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" Padding="0,0,6,0" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding Type}" Padding="6,0" VerticalAlignment="Center"
+                                                   Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesFormatColumnWidth}"
+                                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesShowFormatColumn}"
+                                                   Foreground="{DynamicResource RfSubtle}" FontFamily="{StaticResource RfMono}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding SizeText}" Padding="6,0" VerticalAlignment="Center"
+                                                   Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesSizeColumnWidth}"
+                                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesShowSizeColumn}"
+                                                   TextAlignment="Right" Foreground="{DynamicResource RfSubtle}" FontSize="11" />
+                                        <TextBlock Text="{Binding Location}" Padding="6,0" VerticalAlignment="Center"
+                                                   Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesLocationColumnWidth}"
+                                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesShowLocationColumn}"
+                                                   Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border Width="3" HorizontalAlignment="Left" Background="{Binding TagAccentBrush}"
+                                            IsVisible="{Binding HasTagColor}" IsHitTestVisible="False" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel IsVisible="{Binding IsEmptyState}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                        <TextBlock Text="No textures match your current filter." Foreground="{DynamicResource RfSubtle}"
+                                   HorizontalAlignment="Center" />
+                        <Button Classes="compact" Content="Reset Filters" Command="{Binding ClearFiltersCommand}"
+                                HorizontalAlignment="Center" IsVisible="{Binding HasActiveFilters}" />
+                    </StackPanel>
+                    </Panel>
+                </DockPanel>
+
+                <GridSplitter Grid.Column="3" Width="1" Background="{DynamicResource RfBorder}" ResizeDirection="Columns" />
+
+                <!-- Right: Live Texture Preview Sidebar -->
+                <DockPanel Grid.Column="4" Background="{DynamicResource RfSurface}">
+                    <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
+                            BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="10,8">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" Text="{Binding PreviewTitle}" FontWeight="SemiBold" FontSize="13"
+                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PreviewTitle}"
+                                           VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Name="TextureFavButton" Classes="tool" IsEnabled="{Binding HasSelection}"
+                                        ToolTip.Tip="{Binding SelectedFavoriteTip}" Margin="6,0,0,0">
+                                    <TextBlock Classes="icon" Text="{Binding SelectedFavoriteGlyph}" Foreground="#FFF59E0B" />
+                                </Button>
+                            </Grid>
+                            <TextBlock Text="{Binding PreviewSubtitle}" Foreground="{DynamicResource RfSubtle}"
+                                       FontFamily="{StaticResource RfMono}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding PreviewMeta}" Foreground="{DynamicResource RfSubtle}"
+                                       FontSize="11" TextTrimming="CharacterEllipsis"
+                                       IsVisible="{Binding PreviewMeta, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                                <Button Name="TextureExportPngButton" Classes="accent" Height="26" Padding="10,0"
+                                        Content="Export .png" IsEnabled="{Binding CanExportPng}"
+                                        ToolTip.Tip="Save the currently previewed texture as a PNG image" />
+                                <Button Name="TexturePopOutButton" Classes="compact" Height="26" Padding="10,0"
+                                        Content="Pop Out" IsEnabled="{Binding HasSelection}"
+                                        ToolTip.Tip="Open in full Viewer window with zoom, pan, and batch tools" />
+                                <Button Name="TextureRevealButton" Classes="compact" Height="26" Padding="10,0"
+                                        Content="Reveal" IsVisible="{Binding CanRevealInArchive}"
+                                        ToolTip.Tip="Reveal this texture resource in its archive in Explorer" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Channel Filter Strip -->
+                    <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
+                            BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="10,5"
+                            IsVisible="{Binding CanFilterChannels}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="Channels:" Foreground="{DynamicResource RfSubtle}" FontSize="11"
+                                       VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <ToggleButton Classes="pill" Content="R" Height="22" Padding="8,0" IsChecked="{Binding ChannelR}" />
+                            <ToggleButton Classes="pill" Content="G" Height="22" Padding="8,0" IsChecked="{Binding ChannelG}" />
+                            <ToggleButton Classes="pill" Content="B" Height="22" Padding="8,0" IsChecked="{Binding ChannelB}" />
+                            <ToggleButton Classes="pill" Content="A" Height="22" Padding="8,0" IsChecked="{Binding ChannelA}" />
+                            <Button Classes="compact" Content="Reset" Height="22" Padding="8,0"
+                                    Command="{Binding ResetChannelsCommand}" IsVisible="{Binding HasChannelFilter}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Embedded #td Dictionary Selector -->
+                    <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
+                            BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="10,6"
+                            IsVisible="{Binding HasDictionary}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Dictionary Entries" FontSize="11" Foreground="{DynamicResource RfSubtle}" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding DictTextures}"
+                                      SelectedItem="{Binding SelectedDictTexture}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DictTexture">
+                                        <TextBlock Text="{Binding Display}" FontFamily="{StaticResource RfMono}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Preview Canvas -->
+                    <Panel Background="{DynamicResource RfViewport}">
+                        <StackPanel IsVisible="{Binding !HasSelection}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Spacing="6" Margin="20">
+                            <TextBlock Classes="icon" Text="&#xEB9F;" FontSize="28" Foreground="#60FFFFFF"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="Select a texture to preview" Foreground="#C0FFFFFF" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="W/S browse · A/D dictionary entries · Double-click Viewer"
+                                       Foreground="#80FFFFFF" FontSize="11" TextWrapping="Wrap"
+                                       TextAlignment="Center" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <Image Source="{Binding PreviewImage}" Stretch="Uniform" Margin="12"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsPreviewLoading}"
+                                     Width="160" Height="4" MinHeight="4"
+                                     VerticalAlignment="Center" HorizontalAlignment="Center" />
+                        <Border IsVisible="{Binding HasPreviewError}" Background="#B0000000" CornerRadius="6"
+                                Padding="12,8" Margin="16" VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding PreviewError}" Foreground="#F3F4F6" TextWrapping="Wrap"
+                                       TextAlignment="Center" FontSize="12" />
+                        </Border>
+                    </Panel>
                 </DockPanel>
             </Grid>
         </Panel>
@@ -639,32 +1103,228 @@
         </Panel>
 
         <Panel IsVisible="{Binding IsRadioMode}">
-            <Grid RowDefinitions="*,Auto" DataContext="{Binding Radio}" x:DataType="vm:RadioViewModel">
-                <Grid Grid.Row="0" ColumnDefinitions="260,Auto,*">
-                <Grid Grid.Column="0" RowDefinitions="Auto,Auto,Auto,*" Background="{DynamicResource RfSurface}">
-                    <Border Grid.Row="0" Background="{DynamicResource RfChrome}"
-                            BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="8,7">
-                        <StackPanel Spacing="6">
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" Classes="compact" Command="{Binding RescanCommand}"
-                                        IsEnabled="{Binding !IsScanning}" Content="Rescan"
-                                        ToolTip.Tip="Clear the song cache and re-scan radio headers, songs, and nested AWC data" />
-                                <TextBlock Text="Radio Banks" FontWeight="SemiBold" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <StackPanel Spacing="4" IsVisible="{Binding IsScanning}">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" Classes="compact" Command="{Binding CancelScanCommand}"
-                                            Content="Cancel" Margin="6,0,0,0" />
-                                    <TextBlock Text="{Binding ScanStatus}" Foreground="{DynamicResource RfSubtle}"
-                                               FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                </DockPanel>
-                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding ScanProgress}" Height="4" MinHeight="4" />
-                            </StackPanel>
+            <Grid RowDefinitions="Auto,*,Auto" DataContext="{Binding Radio}" x:DataType="vm:RadioViewModel">
+                <!-- Top Sub-Tab Bar -->
+                <Border Grid.Row="0" Background="{DynamicResource RfChrome}"
+                        BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="10,6">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
+                            <ToggleButton Classes="pill" Content="Live Radio" Height="26" Padding="12,0"
+                                          IsChecked="{Binding IsLiveRadioSubTab}"
+                                          ToolTip.Tip="Dedicated Live Radio player with synchronized station zapping" />
+                            <ToggleButton Classes="pill" Content="Browse &amp; Manage" Height="26" Padding="12,0"
+                                          IsChecked="{Binding IsBrowseSubTab}"
+                                          ToolTip.Tip="Browse radio banks, all songs, station tracks, host tagging, and WAV export" />
                         </StackPanel>
-                    </Border>
 
-                    <ListBox Grid.Row="1" Name="RadioGroupList" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}"
-                             Classes="details" Background="{DynamicResource RfSurface}" Padding="2,4" MaxHeight="150">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    IsVisible="{Binding IsScanning}">
+                            <TextBlock Text="{Binding ScanStatus}" Foreground="{DynamicResource RfSubtle}"
+                                       FontSize="11" VerticalAlignment="Center" />
+                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding ScanProgress}"
+                                         Width="120" Height="4" MinHeight="4" VerticalAlignment="Center" />
+                            <Button Classes="compact" Command="{Binding CancelScanCommand}" Content="Cancel" Height="22" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                            <Button Name="RadioImportCatalogButton" Classes="compact" Height="26"
+                                    Content="Import Catalog..."
+                                    ToolTip.Tip="Import a local radio_catalog.json file for station playlists, artists, and song-matched host lines" />
+                            <Button Classes="compact" Height="26" Command="{Binding RescanCommand}"
+                                    IsEnabled="{Binding !IsScanning}" Content="Rescan"
+                                    ToolTip.Tip="Reload radio_catalog.json and re-scan radio headers and songs" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- SUB-TAB 1: LIVE RADIO -->
+                <Grid Grid.Row="1" ColumnDefinitions="260,Auto,*" IsVisible="{Binding IsLiveRadioSubTab}">
+                    <!-- Left: Full-Height Stations List -->
+                    <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" Background="{DynamicResource RfSurface}" Margin="0">
+                        <Border Grid.Row="0" Background="{DynamicResource RfChrome}"
+                                BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="10,7">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Stations" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding StationCount, StringFormat=\{0:N0\}}"
+                                           Foreground="{DynamicResource RfSubtle}" FontSize="11" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <TextBox Grid.Row="1" Text="{Binding StationSearch}" Margin="8,8,8,6"
+                                 PlaceholderText="Search stations..." VerticalContentAlignment="Center" />
+                        <ListBox Grid.Row="2" Name="RadioLiveStationList" Classes="details"
+                                 ItemsSource="{Binding Stations}" SelectedItem="{Binding SelectedStation}"
+                                 Background="{DynamicResource RfSurface}" Margin="4,0,4,6"
+                                 ToolTip.Tip="Click a station to select or zap directly while listening">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RadioStationItem">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,4" Background="Transparent"
+                                          ToolTip.Tip="{Binding Key}">
+                                        <TextBlock Grid.Column="0" Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="12" Foreground="{DynamicResource RfAccent}"
+                                                   IsVisible="{Binding IsPlaying}" VerticalAlignment="Center"
+                                                   Margin="0,0,6,0" ToolTip.Tip="On air" />
+                                        <TextBlock Grid.Column="1" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                        <Border Grid.Column="2" IsVisible="{Binding HasLinks}"
+                                                Background="{DynamicResource RfBorder}" CornerRadius="8"
+                                                Padding="6,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                ToolTip.Tip="{Binding BadgeTip}">
+                                            <TextBlock Text="{Binding BadgeText}" FontSize="10"
+                                                       FontFamily="{StaticResource RfMono}"
+                                                       Foreground="{DynamicResource RfSubtle}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+
+                    <GridSplitter Grid.Column="1" Width="1" Background="{DynamicResource RfBorder}" ResizeDirection="Columns" />
+
+                    <!-- Right: Spacious Live Radio Stage -->
+                    <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*" Background="{DynamicResource RfBg}" Margin="16">
+                        <!-- Hero Player Card -->
+                        <Border Grid.Row="0" Background="{DynamicResource RfSurface}"
+                                BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
+                                CornerRadius="8" Padding="18,16">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock Text="{Binding LiveStageStationTitle}" FontSize="20" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding LiveStageStationSummary}" FontSize="12"
+                                                   Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="{DynamicResource RfChrome}"
+                                            BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
+                                            CornerRadius="12" Padding="10,4" VerticalAlignment="Top">
+                                        <TextBlock Text="{Binding LiveStageBadgeText}" FontSize="11" FontWeight="SemiBold"
+                                                   FontFamily="{StaticResource RfMono}" Foreground="{DynamicResource RfAccent}" />
+                                    </Border>
+                                </Grid>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{Binding LiveStageTrackTitle}" FontSize="15" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding LiveStageTrackSubtitle}" FontSize="12"
+                                               Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding SimulationTrackProgress}"
+                                                 Height="5" MinHeight="5" />
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="{Binding SimulationStatusText}" FontSize="11"
+                                                   Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{Binding LiveStageTimeText}" FontSize="11"
+                                                   FontFamily="{StaticResource RfMono}" Foreground="{DynamicResource RfSubtle}" />
+                                    </Grid>
+                                </StackPanel>
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Button Classes="compact" Height="30" Padding="12,0" Content="&lt; Prev"
+                                                Command="{Binding ZapPreviousStationCommand}" IsEnabled="{Binding CanZapStations}"
+                                                ToolTip.Tip="Zap to previous station" />
+                                        <Button Name="SimulateRadioButton" Classes="accent" Height="30" MinWidth="112"
+                                                HorizontalContentAlignment="Center"
+                                                Content="{Binding SimulationButtonText}"
+                                                Command="{Binding ToggleSimulationCommand}"
+                                                IsEnabled="{Binding CanSimulateStation}"
+                                                ToolTip.Tip="Tune into live synchronized radio for the selected station" />
+                                        <Button Classes="compact" Height="30" Padding="12,0" Content="Skip"
+                                                Command="{Binding SkipSimulatedTrackCommand}" IsEnabled="{Binding IsSimulating}"
+                                                ToolTip.Tip="Skip to next song (starting at its host intro)" />
+                                        <Button Classes="compact" Height="30" Padding="12,0" Content="Next &gt;"
+                                                Command="{Binding ZapNextStationCommand}" IsEnabled="{Binding CanZapStations}"
+                                                ToolTip.Tip="Zap to next station" />
+                                    </StackPanel>
+
+                                    <Grid Grid.Column="1" ColumnDefinitions="Auto,120,Auto" ColumnSpacing="6" VerticalAlignment="Center">
+                                        <Button Grid.Column="0" Classes="compact" Height="28" Width="30" Padding="0"
+                                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                                Command="{Binding ToggleSimulationMuteCommand}" ToolTip.Tip="Mute / Unmute">
+                                            <TextBlock Text="{Binding SimulationVolumeGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="13" />
+                                        </Button>
+                                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding SimulationVolumePercent}"
+                                                VerticalAlignment="Center" ToolTip.Tip="Radio volume" />
+                                        <TextBlock Grid.Column="2" Text="{Binding SimulationVolumeText}" FontSize="11"
+                                                   FontFamily="{StaticResource RfMono}" Foreground="{DynamicResource RfSubtle}"
+                                                   Width="36" TextAlignment="Right" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Mix Settings & Offline Export Strip -->
+                        <Border Grid.Row="1" Background="{DynamicResource RfSurface}"
+                                BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
+                                CornerRadius="8" Padding="14,10" Margin="0,12,0,12">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="12">
+                                    <CheckBox Grid.Column="0" Content="Shared global ads &amp; news"
+                                              IsChecked="{Binding IncludeGlobalAds}" FontSize="12" VerticalAlignment="Center" />
+                                    <CheckBox Grid.Column="1" Content="Tuning static on zap"
+                                              IsChecked="{Binding TuningStaticEnabled}" FontSize="12" VerticalAlignment="Center" />
+                                    <ComboBox Grid.Column="3" ItemsSource="{Binding ExportMixLengths}"
+                                              SelectedItem="{Binding ExportMixLength}" Height="26" Width="82"
+                                              VerticalAlignment="Center" ToolTip.Tip="Offline mix export length" />
+                                    <Button Grid.Column="4" Name="RadioExportMixButton" Classes="compact" Height="26" Padding="12,0"
+                                            Content="Export Mix (.wav)" IsEnabled="{Binding CanExportSimulationMix}"
+                                            ToolTip.Tip="Render a simulated station broadcast to a WAV file" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding IsSimulationExporting}">
+                                    <ProgressBar Grid.Column="0" Minimum="0" Maximum="100" Value="{Binding SimulationProgress}"
+                                                 Height="5" MinHeight="5" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="compact" Content="Cancel Export" Height="24"
+                                            Command="{Binding CancelSimulationExportCommand}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Station Rotation Preview -->
+                        <Border Grid.Row="2" Background="{DynamicResource RfSurface}"
+                                BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" CornerRadius="8">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
+                                        BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="12,7">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="Station Rotation" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding StationPlaylistInfo}" FontSize="11"
+                                                   Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                                <ListBox ItemsSource="{Binding StationTracks}" SelectedItem="{Binding SelectedStationTrack}"
+                                         Classes="details" Background="{DynamicResource RfSurface}" Padding="4">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:RadioStationTrack">
+                                            <Grid ColumnDefinitions="36,*,160,80,58" Margin="6,3" Background="Transparent">
+                                                <TextBlock Grid.Column="0" Text="{Binding Number}" FontFamily="{StaticResource RfMono}"
+                                                           FontSize="11" Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <TextBlock Grid.Column="2" Text="{Binding ArtistText}" Foreground="{DynamicResource RfSubtle}"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Kind}" Foreground="{DynamicResource RfSubtle}"
+                                                           FontSize="11" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="4" Text="{Binding DurationText}" FontFamily="{StaticResource RfMono}"
+                                                           FontSize="11" Foreground="{DynamicResource RfSubtle}" TextAlignment="Right"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <!-- SUB-TAB 2: BROWSE & MANAGE -->
+                <Grid Grid.Row="1" ColumnDefinitions="260,Auto,*" IsVisible="{Binding IsBrowseSubTab}">
+                <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" Background="{DynamicResource RfSurface}">
+                    <ListBox Grid.Row="0" Name="RadioGroupList" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}"
+                             Classes="details" Background="{DynamicResource RfSurface}" Padding="2,4" MaxHeight="144">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:RadioBankGroupNode">
                                 <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,3" Background="Transparent"
@@ -681,10 +1341,10 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <GridSplitter Grid.Row="2" Height="4" HorizontalAlignment="Stretch"
+                    <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch"
                                   Background="{DynamicResource RfBorder}" ResizeDirection="Rows" />
 
-                    <Grid Grid.Row="3" RowDefinitions="Auto,Auto,*,Auto" Margin="8,6,8,8">
+                    <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*,Auto" Margin="8,6,8,8">
                         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
                             <TextBlock Text="Stations" FontWeight="SemiBold" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Text="{Binding StationCount, StringFormat=\{0:N0\}}"
@@ -695,7 +1355,7 @@
                                  Margin="0,0,0,6" />
                         <ListBox Grid.Row="2" Name="RadioStationList" Classes="details" ItemsSource="{Binding Stations}"
                                  SelectedItem="{Binding SelectedStation}" Background="{DynamicResource RfSurface}"
-                                  ToolTip.Tip="Click a station to show its labeled-bank songs or filter banks. Double-click to rename the selected bank.">
+                                  ToolTip.Tip="Click a station to show its playlist or filter banks. Double-click to rename the selected bank.">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RadioStationItem">
                                     <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,2" Background="Transparent"
@@ -718,82 +1378,18 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel Grid.Row="3" Spacing="4" Margin="0,6,0,0">
-                            <Button Classes="compact" Content="Rename Selected Bank"
-                                    HorizontalAlignment="Stretch" Command="{Binding RenameSelectedBankToStationCommand}"
+                        <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="4" Margin="0,6,0,0" IsVisible="{Binding IsBankMode}">
+                            <Button Grid.Column="0" Classes="compact" Content="Rename Bank" Height="26"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                    Command="{Binding RenameSelectedBankToStationCommand}"
                                     IsEnabled="{Binding CanRenameSelectedBank}"
                                     ToolTip.Tip="Rename the selected bank to the selected station name" />
-                            <Button Classes="compact" Content="Label as Host Lines"
-                                    HorizontalAlignment="Stretch" Command="{Binding LabelSelectedBankAsHostCommand}"
-                                    IsEnabled="{Binding CanLabelSelectedBankAsHost}"
-                                    ToolTip.Tip="Label the selected bank as host lines for the selected station and add it to that station's Host Lines" />
-                            <Button Name="SimulateRadioButton" Classes="accent" Height="26"
+                            <Button Grid.Column="1" Classes="compact" Content="Host Lines" Height="26"
                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    Content="{Binding SimulationButtonText}"
-                                    Command="{Binding ToggleSimulationCommand}"
-                                    IsEnabled="{Binding CanSimulateStation}"
-                                    ToolTip.Tip="Tune into live synchronized radio for the selected station" />
-                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
-                                <Button Grid.Column="0" Classes="compact" Height="24" Content="&lt; Prev"
-                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                        Command="{Binding ZapPreviousStationCommand}" IsEnabled="{Binding CanZapStations}"
-                                        ToolTip.Tip="Zap to previous station" />
-                                <Button Grid.Column="1" Classes="compact" Height="24" Content="Skip"
-                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                        Command="{Binding SkipSimulatedTrackCommand}" IsEnabled="{Binding IsSimulating}"
-                                        ToolTip.Tip="Skip to next song on this station" />
-                                <Button Grid.Column="2" Classes="compact" Height="24" Content="Next &gt;"
-                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                        Command="{Binding ZapNextStationCommand}" IsEnabled="{Binding CanZapStations}"
-                                        ToolTip.Tip="Zap to next station" />
-                            </Grid>
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="0,2,0,0">
-                                <Button Grid.Column="0" Classes="compact" Height="24" Width="28" Padding="0"
-                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                                        Command="{Binding ToggleSimulationMuteCommand}" ToolTip.Tip="Mute / Unmute">
-                                    <TextBlock Text="{Binding SimulationVolumeGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="12" />
-                                </Button>
-                                <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding SimulationVolumePercent}"
-                                        VerticalAlignment="Center" ToolTip.Tip="Radio volume" />
-                                <TextBlock Grid.Column="2" Text="{Binding SimulationVolumeText}" FontSize="11"
-                                           FontFamily="{StaticResource RfMono}" Foreground="{DynamicResource RfSubtle}"
-                                           Width="34" TextAlignment="Right" VerticalAlignment="Center" />
-                            </Grid>
-                            <StackPanel Spacing="2" IsVisible="{Binding HasSimulationStatus}">
-                                <TextBlock Text="{Binding SimulationNowPlayingText}" FontSize="11"
-                                           Foreground="{DynamicResource RfText}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding SimulationNextText}" FontSize="11"
-                                           Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" />
-                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding SimulationTrackProgress}"
-                                             Height="3" MinHeight="3" IsVisible="{Binding IsSimulating}" />
-                                <TextBlock Text="{Binding SimulationStatusText}" FontSize="11"
-                                           Foreground="{DynamicResource RfSubtle}" TextWrapping="Wrap" />
-                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding SimulationProgress}"
-                                             Height="4" MinHeight="4" IsVisible="{Binding IsSimulationExporting}" />
-                                <Button Classes="compact" Content="Cancel Export" Height="24"
-                                        HorizontalAlignment="Right" Command="{Binding CancelSimulationExportCommand}"
-                                        IsVisible="{Binding IsSimulationExporting}" />
-                            </StackPanel>
-                            <Expander Header="Radio Settings &amp; Export" IsExpanded="False" Padding="0,4,0,0">
-                                <StackPanel Spacing="4">
-                                    <CheckBox Content="Shared global ads &amp; news" IsChecked="{Binding IncludeGlobalAds}" FontSize="11" />
-                                    <CheckBox Content="Tuning static on zap" IsChecked="{Binding TuningStaticEnabled}" FontSize="11" />
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                                        <ComboBox Grid.Column="0" ItemsSource="{Binding ExportMixLengths}" SelectedItem="{Binding ExportMixLength}"
-                                                  Height="26" Width="76" ToolTip.Tip="Offline mix export length" />
-                                        <Button Grid.Column="1" Name="RadioExportMixButton" Classes="compact" Height="26"
-                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                                Content="Export Mix (.wav)"
-                                                IsEnabled="{Binding CanExportSimulationMix}"
-                                                ToolTip.Tip="Render a simulated station broadcast to a WAV file" />
-                                    </Grid>
-                                    <Button Name="RadioImportCatalogButton" Classes="compact" Height="26"
-                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                            Content="Import Radio Catalog..."
-                                            ToolTip.Tip="Import a local radio_catalog.json file for station playlists, artists, and song-matched host lines" />
-                                </StackPanel>
-                            </Expander>
-                        </StackPanel>
+                                    Command="{Binding LabelSelectedBankAsHostCommand}"
+                                    IsEnabled="{Binding CanLabelSelectedBankAsHost}"
+                                    ToolTip.Tip="Label the selected bank as host lines for the selected station" />
+                        </Grid>
                     </Grid>
                 </Grid>
 
@@ -1181,6 +1777,30 @@
                     </ListBox>
                 </DockPanel>
                 </Grid>
+
+                <!-- Slim Bottom Mini-Bar when in Browse & Manage while Live Radio plays -->
+                <Border Grid.Row="2" IsVisible="{Binding ShowBrowseMiniBar}"
+                        Background="{DynamicResource RfChrome}"
+                        BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,1,0,0" Padding="12,5">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                       Foreground="{DynamicResource RfAccent}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding LiveStageStationTitle}" FontWeight="SemiBold" FontSize="12"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding SimulationNowPlayingText}" FontSize="12"
+                                   Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding LiveStageTimeText}" FontFamily="{StaticResource RfMono}"
+                                       FontSize="11" Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <Button Classes="compact" Content="Skip" Height="24" Command="{Binding SkipSimulatedTrackCommand}" />
+                            <Button Classes="compact" Content="Stop" Height="24" Command="{Binding ToggleSimulationCommand}" />
+                            <Button Classes="accent" Content="Live Radio" Height="24" Command="{Binding OpenLiveRadioSubTabCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
             </Grid>
         </Panel>
 
@@ -1385,23 +2005,30 @@
                 <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
                         BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1"
                         Padding="8,4" IsVisible="{Binding HasExtensionFilters}">
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding ExtensionFilters}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <ItemsControl Grid.Column="0" ItemsSource="{Binding ExtensionFilters}"
+                                      MaxHeight="{Binding ExtensionFiltersMaxHeight}" ClipToBounds="True">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" Spacing="4" />
+                                    <WrapPanel Orientation="Horizontal" />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="m:ExtensionFilterChip">
-                                    <ToggleButton Classes="chip" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                    <ToggleButton Classes="chip" Margin="0,2,4,2" IsChecked="{Binding IsSelected, Mode=OneWay}"
                                                   Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectExtensionFilterCommand}"
                                                   CommandParameter="{Binding Key}"
                                                   Content="{Binding DisplayText}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </ScrollViewer>
+                        <ToggleButton Grid.Column="1" Classes="pill" Height="24" Padding="8,0" FontSize="11"
+                                      VerticalAlignment="Top" Margin="0,2,0,0"
+                                      IsChecked="{Binding ExtensionFiltersExpanded}"
+                                      Content="{Binding ExtensionFiltersToggleText}"
+                                      IsVisible="{Binding HasOverflowExtensionFilters}"
+                                      ToolTip.Tip="Expand or collapse all extension filter chips" />
+                    </Grid>
                 </Border>
 
                 <Border Name="FindInListBar" DockPanel.Dock="Top" IsVisible="False"
@@ -1811,6 +2438,59 @@
                                           SelectedItem="{Binding SelectedGeometry}" Height="26"
                                           HorizontalAlignment="Stretch" ToolTip.Tip="Select LOD / mesh layer" />
                             </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding HasRelations}">
+                                <ToggleButton Grid.Column="0" Classes="pill" Content="{Binding RelationsButtonText}"
+                                              IsChecked="{Binding ShowRelations}" Height="26"
+                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                              ToolTip.Tip="Show textures referenced by this 3D model" />
+                                <Button Grid.Column="1" Name="ModelExportAllRelationsButton" Classes="compact"
+                                        Content="Export All PNGs..." Height="26" Padding="10,0"
+                                        IsEnabled="{Binding CanExportAllRelations}"
+                                        ToolTip.Tip="Export every decodable texture used by this 3D model to a folder as PNG" />
+                            </Grid>
+                            <Border Background="{DynamicResource RfSurface}"
+                                    BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" CornerRadius="4"
+                                    IsVisible="{Binding ShowRelations}" MaxHeight="220">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding TextureRelations}" Padding="4,3">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ModelTextureRelation">
+                                                <Border Background="{DynamicResource RfChrome}" CornerRadius="4"
+                                                        Padding="6,4" Margin="0,2"
+                                                        PointerEntered="OnRelationItemPointerEntered"
+                                                        PointerMoved="OnRelationItemPointerMoved"
+                                                        PointerExited="OnRelationItemPointerExited">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                                                        <Border Grid.Column="0" Background="{Binding RoleBadgeColor}"
+                                                                CornerRadius="3" Padding="5,1" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Role}" Foreground="White"
+                                                                       FontSize="10" FontWeight="SemiBold" />
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                                            <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Details}" FontSize="10"
+                                                                       FontFamily="{StaticResource RfMono}"
+                                                                       Foreground="{DynamicResource RfSubtle}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <Button Grid.Column="2" Classes="compact" Content="PNG"
+                                                                Height="22" Padding="7,0" FontSize="10"
+                                                                IsEnabled="{Binding CanExport}"
+                                                                Click="OnExportRelationPngClick"
+                                                                ToolTip.Tip="Export this texture as PNG" />
+                                                        <Button Grid.Column="3" Classes="compact" Content="Open"
+                                                                Height="22" Padding="7,0" FontSize="10"
+                                                                IsVisible="{Binding CanOpenInTextures}"
+                                                                Click="OnOpenRelationTextureClick"
+                                                                ToolTip.Tip="Jump to this texture in the Textures tab" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
                         </StackPanel>
                     </Border>
 
@@ -1829,4 +2509,53 @@
             </Border>
         </Grid>
     </DockPanel>
+
+    <!-- Non-blocking cursor-following hover preview overlay for 3D model Relations -->
+    <Canvas Name="HoverOverlayCanvas" IsHitTestVisible="False" ZIndex="999">
+        <Border Name="RelationHoverCard" IsHitTestVisible="False"
+                IsVisible="{Binding HasHoverRelation}"
+                Width="{Binding HoverPreviewCardWidth}"
+                Background="{DynamicResource RfChrome}"
+                BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
+                CornerRadius="6" Padding="8"
+                BoxShadow="0 8 24 0 #66000000">
+            <StackPanel Spacing="6" DataContext="{Binding HoveredRelation}" x:DataType="vm:ModelTextureRelation">
+                <Border Background="{DynamicResource RfViewport}" CornerRadius="4"
+                        Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).HoverPreviewSize}"
+                        Height="{Binding $parent[Window].((vm:MainViewModel)DataContext).HoverPreviewSize}"
+                        ClipToBounds="True" HorizontalAlignment="Center">
+                    <Panel>
+                        <Image Source="{Binding PreviewThumbnail}" Stretch="Uniform" Margin="4"
+                               IsVisible="{Binding HasThumbnail}"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <TextBlock Text="Loading preview..." FontSize="11"
+                                   Foreground="#C0FFFFFF"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding IsLoadingThumbnail}" />
+                        <TextBlock Text="No preview available" FontSize="11"
+                                   Foreground="#90FFFFFF"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding !CanExport}" />
+                    </Panel>
+                </Border>
+                <StackPanel Spacing="1">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Background="{Binding RoleBadgeColor}" CornerRadius="3" Padding="5,1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Role}" Foreground="White" FontSize="10" FontWeight="SemiBold" />
+                        </Border>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="11"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Details}" FontSize="10"
+                               FontFamily="{StaticResource RfMono}"
+                               Foreground="{DynamicResource RfSubtle}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Source}" FontSize="10"
+                               Foreground="{DynamicResource RfSubtle}"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Canvas>
+    </Panel>
 </Window>

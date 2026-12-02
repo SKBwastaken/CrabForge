@@ -2,14 +2,103 @@
 
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
+using System.Linq;
 using System.Threading;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using RageForge.Core.Imaging;
 using RageForge.Core.Index;
 using RageForge.Core.Model;
+using RageForge.Core.Ttpf;
+using RageForge.Gui.Imaging;
 using RageForge.Gui.Models;
 
 namespace RageForge.Gui.ViewModels;
+
+public sealed partial class ModelTextureRelation : ObservableObject, IDisposable
+{
+    private bool _thumbAttempted;
+    private bool _disposed;
+
+    public required string Role { get; init; }
+    public required string Name { get; init; }
+    public required string Details { get; init; }
+    public required string Source { get; init; }
+    public required string SafeFileStem { get; init; }
+    public ulong? Hash { get; init; }
+    public TtpfStore? Store { get; init; }
+    public TtpfTexture? Texture { get; init; }
+    public DecodedTexture? EmbeddedDecoded { get; init; }
+    public EmbeddedTexture? EmbeddedSource { get; init; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasThumbnail))]
+    private Bitmap? _previewThumbnail;
+
+    [ObservableProperty] private bool _isLoadingThumbnail;
+
+    public bool HasThumbnail => PreviewThumbnail is not null;
+
+    public bool CanExport => (Store is not null && Texture is { Decodable: true })
+        || EmbeddedDecoded is not null
+        || EmbeddedSource is not null;
+
+    public bool CanOpenInTextures => Store is not null && Texture is not null;
+
+    public string RoleBadgeColor => Role switch
+    {
+        "Albedo" => "#2563EB",
+        "Normal" => "#7C3AED",
+        "Terrain" => "#059669",
+        "Embedded" => "#D97706",
+        _ => "#4B5563",
+    };
+
+    public async Task EnsureThumbnailAsync()
+    {
+        if (_disposed || _thumbAttempted || !CanExport) return;
+        _thumbAttempted = true;
+        IsLoadingThumbnail = true;
+        try
+        {
+            var decoded = await Task.Run(() =>
+            {
+                try
+                {
+                    if (Store is { } store && Texture is { Decodable: true } tex)
+                        return TtpfDecoder.Decode(store, tex, maxDim: 384);
+                    if (EmbeddedSource is { } em)
+                        return em.Decode(384);
+                    return EmbeddedDecoded;
+                }
+                catch
+                {
+                    return (DecodedTexture?)null;
+                }
+            });
+
+            if (_disposed) return;
+            if (decoded is { } tx)
+                PreviewThumbnail = BitmapFactory.FromRgba(tx.Rgba, (int)tx.Width, (int)tx.Height);
+        }
+        finally
+        {
+            if (!_disposed)
+                IsLoadingThumbnail = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        var bmp = PreviewThumbnail;
+        PreviewThumbnail = null;
+        bmp?.Dispose();
+    }
+}
 
 public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposable
 {
@@ -45,6 +134,7 @@ public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposabl
     [ObservableProperty] private bool _wireframe;
     [ObservableProperty] private bool _texturesEnabled = true;
     [ObservableProperty] private bool _lockCamera;
+    [ObservableProperty] private bool _showRelations;
     [ObservableProperty] private bool _isSceneMode;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TimeOfDayText))]
@@ -70,7 +160,11 @@ public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposabl
         || category is AssetCategory.World or AssetCategory.MapPlacements or AssetCategory.Interiors;
 
     public ObservableCollection<string> GeometryOptions { get; } = [];
+    public ObservableCollection<ModelTextureRelation> TextureRelations { get; } = [];
     public bool HasGeometrySelector => GeometryOptions.Count > 1;
+    public bool HasRelations => TextureRelations.Count > 0;
+    public bool CanExportAllRelations => TextureRelations.Any(r => r.CanExport);
+    public string RelationsButtonText => TextureRelations.Count > 0 ? $"Relations ({TextureRelations.Count})" : "Relations";
     public bool HasTextureStats => !string.IsNullOrEmpty(TextureStats);
     public bool HasArchiveInfo => !string.IsNullOrEmpty(ArchiveInfo);
     public bool CanFavorite => Preview is { CanFavorite: true };
@@ -113,6 +207,7 @@ public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposabl
         SelectedGeometry = "All";
         _suppressGeometry = false;
         OnPropertyChanged(nameof(HasGeometrySelector));
+        ClearRelations();
 
         var old = Preview;
         var preview = new PreviewViewModel(
@@ -160,6 +255,198 @@ public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposabl
         foreach (var layer in preview.MeshLayers)
             GeometryOptions.Add(layer.Label);
         OnPropertyChanged(nameof(HasGeometrySelector));
+        await PopulateRelationsAsync(preview, generation, cts.Token);
+    }
+
+    private void ClearRelations()
+    {
+        foreach (var r in TextureRelations)
+            r.Dispose();
+        TextureRelations.Clear();
+        OnPropertyChanged(nameof(HasRelations));
+        OnPropertyChanged(nameof(CanExportAllRelations));
+        OnPropertyChanged(nameof(RelationsButtonText));
+    }
+
+    private async Task PopulateRelationsAsync(PreviewViewModel preview, int generation, CancellationToken ct)
+    {
+        if (preview.Meshes is not { Count: > 0 } meshes)
+            return;
+
+        TextureCatalog? catalog = null;
+        try
+        {
+            catalog = await _catalog();
+        }
+        catch
+        {
+        }
+        if (ct.IsCancellationRequested || generation != _generation || _disposed) return;
+
+        var built = await Task.Run(() => BuildTextureRelations(meshes, catalog), ct);
+        if (ct.IsCancellationRequested || generation != _generation || _disposed) return;
+
+        TextureRelations.Clear();
+        foreach (var r in built)
+            TextureRelations.Add(r);
+        OnPropertyChanged(nameof(HasRelations));
+        OnPropertyChanged(nameof(CanExportAllRelations));
+        OnPropertyChanged(nameof(RelationsButtonText));
+    }
+
+    private static List<ModelTextureRelation> BuildTextureRelations(IReadOnlyList<DecodedMesh> meshes, TextureCatalog? catalog)
+    {
+        var result = new List<ModelTextureRelation>();
+        var seenHashes = new HashSet<ulong>();
+        var seenEmbedded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void AddHash(ulong hash, string role)
+        {
+            if (hash == 0 || !seenHashes.Add(hash)) return;
+            var hit = catalog?.FindEntry(hash);
+            string hashHex = $"0x{hash:x16}";
+            string name = hit is { } e
+                ? (HashNamesStore.TryGet(e.Texture.HashHex) ?? e.Texture.HashHex)
+                : (HashNamesStore.TryGet(hashHex) ?? hashHex);
+            string details = hit is { } h
+                ? $"{h.Texture.Width}x{h.Texture.Height} · {h.Texture.FormatName}"
+                : "Not found in .ttpf catalog";
+            string source = hit is { } s ? Path.GetFileName(s.Store.Path) : "Missing";
+            result.Add(new ModelTextureRelation
+            {
+                Role = role,
+                Name = name,
+                Details = details,
+                Source = source,
+                SafeFileStem = SanitizeStem(name),
+                Hash = hash,
+                Store = hit?.Store,
+                Texture = hit?.Texture,
+            });
+        }
+
+        void AddEmbedded(string? name, DecodedTexture? decoded, EmbeddedTexture? embedded, string role)
+        {
+            string displayName = string.IsNullOrWhiteSpace(name) ? "embedded_texture" : name;
+            if (!seenEmbedded.Add(displayName)) return;
+            string details = decoded is { } d
+                ? $"{d.Width}x{d.Height} · Embedded RGBA"
+                : embedded is { } em
+                    ? $"{em.Width}x{em.Height} · {TtpfFormats.DxgiName(em.Dxgi)}"
+                    : "Embedded";
+            result.Add(new ModelTextureRelation
+            {
+                Role = role,
+                Name = displayName,
+                Details = details,
+                Source = "Embedded",
+                SafeFileStem = SanitizeStem(displayName),
+                EmbeddedDecoded = decoded,
+                EmbeddedSource = embedded,
+            });
+        }
+
+        // 1. Primary Albedo textures
+        foreach (var m in meshes)
+        {
+            if (m.TextureHash is { } h)
+                AddHash(h, "Albedo");
+            else if (m.Texture is not null || !string.IsNullOrWhiteSpace(m.TextureName))
+                AddEmbedded(m.TextureName, m.Texture, null, "Embedded");
+        }
+
+        // 2. Normal maps
+        foreach (var m in meshes)
+        {
+            if (m.NormalHash is { } nh)
+                AddHash(nh, "Normal");
+        }
+
+        // 3. Terrain masks & layers
+        foreach (var m in meshes)
+        {
+            if (m.TerrainMaterial is { } tm)
+            {
+                AddHash(tm.Mask, "Terrain");
+                foreach (var lh in tm.Layers)
+                    AddHash(lh, "Terrain");
+            }
+        }
+
+        // 4. Other referenced material slots & embedded candidates
+        foreach (var m in meshes)
+        {
+            foreach (var h in m.TextureHashes)
+                AddHash(h, "Material");
+            foreach (var p in m.TextureParams)
+                AddHash(p.Hash, "Material");
+            foreach (var (h, em) in m.TextureCandidates)
+            {
+                if (h is { } ch)
+                    AddHash(ch, "Material");
+                else if (em is not null)
+                    AddEmbedded(em.Name, null, em, "Embedded");
+            }
+        }
+
+        return result;
+    }
+
+    private static string SanitizeStem(string name)
+    {
+        var stem = name;
+        foreach (var c in Path.GetInvalidFileNameChars())
+            stem = stem.Replace(c, '_');
+        return string.IsNullOrWhiteSpace(stem) ? "texture" : stem;
+    }
+
+    public async Task<bool> ExportRelationPngAsync(ModelTextureRelation rel, string outputPath)
+    {
+        var maybe = await Task.Run(() => DecodeRelationFullRes(rel));
+        if (maybe is not { } tx) return false;
+        await Task.Run(() => Png.Write(outputPath, tx.Rgba, tx.Width, tx.Height));
+        return true;
+    }
+
+    public async Task<int> ExportAllRelationsPngAsync(string outputDir)
+    {
+        var list = TextureRelations.Where(r => r.CanExport).ToList();
+        if (list.Count == 0) return 0;
+
+        return await Task.Run(() =>
+        {
+            Directory.CreateDirectory(outputDir);
+            int exported = 0;
+            var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var rel in list)
+            {
+                if (DecodeRelationFullRes(rel) is not { } tx) continue;
+                string baseName = $"{rel.Role.ToLowerInvariant()}_{rel.SafeFileStem}";
+                string candidate = baseName;
+                int suffix = 2;
+                while (!usedNames.Add(candidate))
+                    candidate = $"{baseName}_{suffix++}";
+                Png.Write(Path.Combine(outputDir, candidate + ".png"), tx.Rgba, tx.Width, tx.Height);
+                exported++;
+            }
+            return exported;
+        });
+    }
+
+    private static DecodedTexture? DecodeRelationFullRes(ModelTextureRelation rel)
+    {
+        try
+        {
+            if (rel.Store is { } store && rel.Texture is { Decodable: true } tex)
+                return TtpfDecoder.Decode(store, tex);
+            if (rel.EmbeddedSource is { } em)
+                return em.Decode();
+            return rel.EmbeddedDecoded;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void UpdateStats(PreviewViewModel? preview)
@@ -211,6 +498,7 @@ public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposabl
         SelectedGeometry = "All";
         _suppressGeometry = false;
         OnPropertyChanged(nameof(HasGeometrySelector));
+        ClearRelations();
     }
 
     public void ToggleFavorite()
@@ -262,6 +550,9 @@ public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposabl
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         _loadCts = null;
+        foreach (var r in TextureRelations)
+            r.Dispose();
+        TextureRelations.Clear();
         var preview = Preview;
         Preview = null;
         preview?.Dispose();

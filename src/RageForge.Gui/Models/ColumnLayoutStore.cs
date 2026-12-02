@@ -52,6 +52,14 @@ public sealed class ColumnLayout
     public double ModelsSizeWidth { get; set; } = 82;
     public double ModelsArchiveWidth { get; set; } = 155;
 
+    public bool TexturesShowFormat { get; set; } = true;
+    public bool TexturesShowSize { get; set; } = true;
+    public bool TexturesShowLocation { get; set; } = true;
+    public double TexturesNameWidth { get; set; } = 230;
+    public double TexturesFormatWidth { get; set; } = 175;
+    public double TexturesSizeWidth { get; set; } = 82;
+    public double TexturesLocationWidth { get; set; } = 155;
+
     public bool AudioShowGroup { get; set; } = true;
     public bool AudioShowTracks { get; set; } = true;
     public bool AudioShowLength { get; set; } = true;
@@ -127,6 +135,10 @@ public static class ColumnLayoutStore
                     loaded.ModelsTypeWidth = Math.Clamp(loaded.ModelsTypeWidth, 50, 800);
                     loaded.ModelsSizeWidth = Math.Clamp(loaded.ModelsSizeWidth, 50, 400);
                     loaded.ModelsArchiveWidth = Math.Clamp(loaded.ModelsArchiveWidth, 60, 1000);
+                    loaded.TexturesNameWidth = Math.Clamp(loaded.TexturesNameWidth, 80, 1400);
+                    loaded.TexturesFormatWidth = Math.Clamp(loaded.TexturesFormatWidth, 70, 800);
+                    loaded.TexturesSizeWidth = Math.Clamp(loaded.TexturesSizeWidth, 50, 400);
+                    loaded.TexturesLocationWidth = Math.Clamp(loaded.TexturesLocationWidth, 60, 1000);
                     loaded.AudioNameWidth = Math.Clamp(loaded.AudioNameWidth, 80, 1400);
                     loaded.AudioGroupWidth = Math.Clamp(loaded.AudioGroupWidth, 60, 600);
                     loaded.AudioTracksWidth = Math.Clamp(loaded.AudioTracksWidth, 44, 200);

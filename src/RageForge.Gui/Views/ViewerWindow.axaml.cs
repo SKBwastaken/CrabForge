@@ -20,6 +20,21 @@ public partial class ViewerWindow : Window
     public ViewerWindow()
     {
         InitializeComponent();
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (Gpu.FirstPersonMode) return;
+            var kind = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
+            if (kind == PointerUpdateKind.XButton1Pressed)
+            {
+                Vm?.NavigateBy(-1);
+                e.Handled = true;
+            }
+            else if (kind == PointerUpdateKind.XButton2Pressed)
+            {
+                Vm?.NavigateBy(1);
+                e.Handled = true;
+            }
+        }, RoutingStrategies.Tunnel);
         ExportButton.Click += async (_, _) => await ExportAsync();
         FavoriteButton.Click += async (_, _) => await EditFavoriteAsync();
         ResetViewButton.Click += (_, _) =>
@@ -145,6 +160,7 @@ public partial class ViewerWindow : Window
             if (Gpu.FirstPersonMode)
             {
                 Gpu.FirstPersonMode = false;
+                if (Vm is { } escVm) escVm.Status = "First-Person camera off.";
                 e.Handled = true;
                 return;
             }
@@ -155,10 +171,20 @@ public partial class ViewerWindow : Window
             && Vm is { } fvm && (fvm.IsModel || fvm.Scene is not null))
         {
             Gpu.FirstPersonMode = !Gpu.FirstPersonMode;
-            if (Gpu.FirstPersonMode) Gpu.Focus();
+            if (Gpu.FirstPersonMode)
+            {
+                Gpu.Focus();
+                fvm.Status = "First-Person camera ON (WASD move · Space/Ctrl up/down · Shift faster · Wheel speed · F/Esc exit)";
+            }
+            else
+            {
+                fvm.Status = "First-Person camera off.";
+            }
             e.Handled = true;
             return;
         }
+        if (Gpu.FirstPersonMode)
+            return;
         if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             e.Handled = true;

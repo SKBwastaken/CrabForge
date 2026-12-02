@@ -58,6 +58,20 @@ public sealed partial class PedsViewModel : ViewModelBase, IDisposable
 
     partial void OnFilterChanged(string value) => _ = RefreshAsync(debounce: false);
 
+    private IReadOnlyList<DecodedMesh>? _allMeshes;
+    private bool _suppressGeometry;
+
+    public ObservableCollection<string> GeometryOptions { get; } = ["All"];
+    public bool HasGeometrySelector => GeometryOptions.Count > 1;
+    [ObservableProperty] private string _selectedGeometry = "All";
+
+    partial void OnSelectedGeometryChanged(string value)
+    {
+        if (_suppressGeometry || _allMeshes is not { Count: > 0 } all) return;
+        int idx = GeometryOptions.IndexOf(value);
+        Meshes = idx <= 0 || idx > all.Count ? all : [all[idx - 1]];
+    }
+
     partial void OnSelectedPedChanged(PedItem? value)
     {
         if (value is not null) _ = ShowAsync(value.Character);
@@ -143,6 +157,15 @@ public sealed partial class PedsViewModel : ViewModelBase, IDisposable
             var catalog = await _catalog();
             var assembled = await AssembleAsync(ped, catalog, cts.Token);
             if (cts.IsCancellationRequested) return;
+            _allMeshes = assembled.Meshes;
+            _suppressGeometry = true;
+            GeometryOptions.Clear();
+            GeometryOptions.Add("All");
+            for (int i = 0; i < assembled.Meshes.Count; i++)
+                GeometryOptions.Add($"#{i + 1} · {assembled.Meshes[i].Indices.Count / 3:N0} tris");
+            SelectedGeometry = "All";
+            _suppressGeometry = false;
+            OnPropertyChanged(nameof(HasGeometrySelector));
             Meshes = assembled.Meshes;
             long verts = assembled.Meshes.Sum(m => (long)m.Positions.Count);
             Info = $"{ped.Name}    {ped.KindLabel}    {ped.Pieces.Count} pieces    {assembled.Meshes.Count} meshes ({assembled.Textured} textured)    {verts:N0} vertices"

@@ -14,8 +14,20 @@ public static class ChangelogStore
     public static IReadOnlyList<ChangelogRelease> Releases { get; } =
     [
         new(
-            "v0.11.2",
+            "v0.12.0",
             "Current Release",
+            "Radio Redesign, Unified Models Hub, Textures Tab, 3D Relations & BCPack BC1 Fix",
+            [
+                "Redesigned the Radio tab into two clean sub-tabs (Live Radio | Browse & Manage) with a dedicated Hero Player Card, full-height station list, horizontal mix settings/export bar, slim playback mini-bar when browsing, and station playlists ordered with Songs first and Host/Chatter/Ads cleanly underneath.",
+                "Unified Models, World, and Peds into a single Models (Ctrl+2) top-level tab with Browse | World | Peds sub-tabs, added Layer selector + Rotate/Wire/Textures/Lock Cam/First Person/Reset controls to Peds, and updated top shortcuts to 6 tabs (Ctrl+1..6).",
+                "Added a dedicated Textures (Ctrl+3) top-level tab with .ttpf store browsing, #td dictionary inspection, live preview with R/G/B/A channel toggles, PNG export, Favorites, Copy Hash, and persistent resizable/sortable columns.",
+                "Added 3D Model Relations in the right-hand 3D Preview sidebar showing all referenced textures (Albedo, Normal, Terrain, Material, Embedded) with non-blocking cursor-following hover previews (configurable under View -> Hover Preview Size), one-click PNG / Export All PNGs, and Open-in-Textures jump.",
+                "Fixed BCPack BC1 (0x04) decoding for inverted 4-color blocks (c0 < c1 with code 3), eliminating thousands of false black/transparent speckles on UI textures while preserving genuine 3-color blocks.",
+                "UX & Polish: W/S & A/D keyboard browsing for Models and Textures, global First-Person (F) mouse-lock and input isolation across World, Peds, ModelPreview, and ViewerWindow, mouse Back/Forward side-button navigation, persistent Explorer Gallery/List view mode, automatic hiding of empty (0-item) categories, WrapPanel filter chips with More/Less toggle, active filter badges, and the new CrabForge app/splash/tray icon.",
+            ]),
+        new(
+            "v0.11.2",
+            "Previous Release",
             "Gapless Live Radio Playback, Host Lead-In Intros & Radio Catalog Import",
             [
                 "Fixed mid-song audio cutoffs in Live Radio Mode by aligning live playback windows to song boundaries and pre-buffering the next segment in the background.",

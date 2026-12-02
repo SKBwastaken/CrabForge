@@ -137,6 +137,8 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
     private CancellationTokenSource? _filterCts;
     private bool _disposed;
 
+    private readonly List<AudioGroupNode> _allGroups = [];
+
     public AudioLibraryViewModel(
         FavoritesStore favorites,
         Func<string> gameRoot,
@@ -148,7 +150,7 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
         _index = index;
         _status = status;
 
-        Groups.Add(new AudioGroupNode
+        _allGroups.Add(new AudioGroupNode
         {
             Group = null,
             Name = "All Audio",
@@ -157,7 +159,7 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
         });
         foreach (var g in GroupOrder)
         {
-            Groups.Add(new AudioGroupNode
+            _allGroups.Add(new AudioGroupNode
             {
                 Group = g,
                 Name = AudioClassifier.Label(g),
@@ -165,6 +167,8 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
                 Glyph = AudioClassifier.Glyph(g),
             });
         }
+        foreach (var node in _allGroups)
+            Groups.Add(node);
         _selectedGroup = Groups[0];
     }
 
@@ -371,12 +375,22 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
                 counts[idx]++;
         }
 
-        Groups[0].Count = _allAudio.Count;
-        for (int i = 1; i < Groups.Count; i++)
+        _allGroups[0].Count = _allAudio.Count;
+        for (int i = 1; i < _allGroups.Count; i++)
         {
-            if (Groups[i].Group is { } g)
-                Groups[i].Count = counts[(int)g];
+            if (_allGroups[i].Group is { } g)
+                _allGroups[i].Count = counts[(int)g];
         }
+
+        var prev = SelectedGroup;
+        Groups.Clear();
+        Groups.Add(_allGroups[0]);
+        for (int i = 1; i < _allGroups.Count; i++)
+        {
+            if (_allGroups[i].Count > 0)
+                Groups.Add(_allGroups[i]);
+        }
+        SelectedGroup = prev is not null && Groups.Contains(prev) ? prev : Groups[0];
     }
 
     public void RefreshTagsInPlace()

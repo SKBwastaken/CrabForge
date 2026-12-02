@@ -437,6 +437,7 @@ public sealed class ModelViewport : OpenGlControlBase, Avalonia.Rendering.ICusto
                 _firstPerson = true;
                 _panning = false;
                 _last = null;
+                LockFirstPersonMouse();
             }
             else
             {
