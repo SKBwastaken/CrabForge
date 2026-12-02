@@ -356,6 +356,42 @@
                 <c:ModelViewport Name="PedViewport" Meshes="{Binding Meshes}" />
                 <ProgressBar IsVisible="{Binding IsLoading}" IsIndeterminate="True" Width="220" Height="4" MinHeight="4"
                              VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                <!-- Peds Floating Layers Checklist -->
+                <Border VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="10,0,10,48"
+                        Width="260" MaxHeight="260" CornerRadius="6"
+                        Background="#E61E1E1E" BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
+                        IsVisible="{Binding ShowLayers}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="8,5">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                                <TextBlock Grid.Column="0" Text="{Binding LayersButtonText}" Foreground="White"
+                                           FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Classes="compact" Content="All" Height="20" Padding="6,0" FontSize="10"
+                                        Command="{Binding ShowAllLayersCommand}" />
+                                <Button Grid.Column="2" Classes="compact" Content="None" Height="20" Padding="6,0" FontSize="10"
+                                        Command="{Binding HideAllLayersCommand}" />
+                            </Grid>
+                        </Border>
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding MeshLayers}" Padding="6,4">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MeshLayerItem">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="0,2">
+                                            <CheckBox Grid.Column="0" IsChecked="{Binding IsVisible}" VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Label}" Foreground="White" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Subtitle}" Foreground="#A0FFFFFF" FontSize="10" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Button Grid.Column="2" Classes="compact" Content="Solo" Height="20" Padding="6,0" FontSize="10"
+                                                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Peds.SoloLayerCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
                 <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Background="#B3000000" Padding="10,6">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" IsHitTestVisible="False">
@@ -364,9 +400,9 @@
                                        Foreground="#B0FFFFFF" FontSize="11" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                            <ComboBox ItemsSource="{Binding GeometryOptions}" SelectedItem="{Binding SelectedGeometry}"
-                                      IsVisible="{Binding HasGeometrySelector}" Height="24" MinWidth="125" FontSize="11"
-                                      VerticalAlignment="Center" ToolTip.Tip="Isolate a single mesh layer or show all" />
+                            <ToggleButton Classes="pill" Content="{Binding LayersButtonText}" IsChecked="{Binding ShowLayers}"
+                                          IsVisible="{Binding HasLayers}" Height="24" Padding="8,0" FontSize="11"
+                                          ToolTip.Tip="Toggle individual mesh layers on/off or solo one" />
                             <ToggleButton Name="PedAutoRotateToggle" Classes="pill" Content="Rotate" Height="24" Padding="8,0" FontSize="11"
                                           ToolTip.Tip="Toggle turntable auto-rotation" />
                             <ToggleButton Name="PedWireframeToggle" Classes="pill" Content="Wire" Height="24" Padding="8,0" FontSize="11"
@@ -583,7 +619,7 @@
         </Panel>
 
         <Panel IsVisible="{Binding IsTexturesMode}">
-            <Grid ColumnDefinitions="260,Auto,*,Auto,360" DataContext="{Binding Textures}" x:DataType="vm:TexturesViewModel">
+            <Grid Name="TexturesMainGrid" ColumnDefinitions="260,Auto,*,Auto,360" DataContext="{Binding Textures}" x:DataType="vm:TexturesViewModel">
                 <!-- Left Sidebar: Groups + .ttpf Stores -->
                 <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" Background="{DynamicResource RfSurface}">
                     <StackPanel Grid.Row="0">
@@ -813,10 +849,10 @@
                     </Panel>
                 </DockPanel>
 
-                <GridSplitter Grid.Column="3" Width="1" Background="{DynamicResource RfBorder}" ResizeDirection="Columns" />
+                <GridSplitter Name="TexturesPreviewSplitter" Grid.Column="3" Width="1" Background="{DynamicResource RfBorder}" ResizeDirection="Columns" />
 
                 <!-- Right: Live Texture Preview Sidebar -->
-                <DockPanel Grid.Column="4" Background="{DynamicResource RfSurface}">
+                <DockPanel Name="TexturesPreviewPane" Grid.Column="4" Background="{DynamicResource RfSurface}">
                     <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
                             BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="10,8">
                         <StackPanel Spacing="6">
@@ -883,19 +919,27 @@
                     </Border>
 
                     <!-- Preview Canvas -->
-                    <Panel Background="{DynamicResource RfViewport}">
+                    <Panel Name="TexturePreviewHost" Background="{DynamicResource RfViewport}" ClipToBounds="True">
                         <StackPanel IsVisible="{Binding !HasSelection}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                     Spacing="6" Margin="20">
                             <TextBlock Classes="icon" Text="&#xEB9F;" FontSize="28" Foreground="#60FFFFFF"
                                        HorizontalAlignment="Center" />
                             <TextBlock Text="Select a texture to preview" Foreground="#C0FFFFFF" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" />
-                            <TextBlock Text="W/S browse · A/D dictionary entries · Double-click Viewer"
+                            <TextBlock Text="W/S browse · A/D dictionary entries · Wheel zoom · Double-click Viewer"
                                        Foreground="#80FFFFFF" FontSize="11" TextWrapping="Wrap"
                                        TextAlignment="Center" HorizontalAlignment="Center" />
                         </StackPanel>
-                        <Image Source="{Binding PreviewImage}" Stretch="Uniform" Margin="12"
-                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Image Name="TexturePreviewImage" Source="{Binding PreviewImage}" Stretch="Uniform" Margin="12"
+                               RenderTransformOrigin="50%,50%"
+                               RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                        <Button Classes="compact" Command="{Binding ResetPreviewZoomCommand}"
+                                Content="{Binding PreviewZoomText}"
+                                IsVisible="{Binding IsPreviewZoomed}"
+                                VerticalAlignment="Top" HorizontalAlignment="Left" Margin="8"
+                                Height="22" Padding="8,0" FontSize="11"
+                                Background="#A0000000" Foreground="White"
+                                ToolTip.Tip="Click or double-click image to reset zoom to Fit" />
                         <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsPreviewLoading}"
                                      Width="160" Height="4" MinHeight="4"
                                      VerticalAlignment="Center" HorizontalAlignment="Center" />
@@ -2437,13 +2481,39 @@
                                 <ToggleButton Grid.Column="3" Classes="pill" Content="Water" IsChecked="{Binding ShowWater}"
                                               Height="26" Padding="10,0" ToolTip.Tip="Toggle water rendering" />
                             </Grid>
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasGeometrySelector}">
-                                <TextBlock Grid.Column="0" Text="Layer" FontSize="11" Foreground="{DynamicResource RfSubtle}"
-                                           VerticalAlignment="Center" />
-                                <ComboBox Grid.Column="1" Name="ModelPreviewGeometry" ItemsSource="{Binding GeometryOptions}"
-                                          SelectedItem="{Binding SelectedGeometry}" Height="26"
-                                          HorizontalAlignment="Stretch" ToolTip.Tip="Select LOD / mesh layer" />
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" IsVisible="{Binding HasLayers}">
+                                <ToggleButton Grid.Column="0" Classes="pill" Content="{Binding LayersButtonText}"
+                                              IsChecked="{Binding ShowLayers}" Height="26"
+                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                              ToolTip.Tip="Toggle individual mesh layers on/off or solo one" />
+                                <Button Grid.Column="1" Classes="compact" Content="All" Height="26" Padding="8,0"
+                                        Command="{Binding ShowAllLayersCommand}" IsVisible="{Binding ShowLayers}" />
+                                <Button Grid.Column="2" Classes="compact" Content="None" Height="26" Padding="8,0"
+                                        Command="{Binding HideAllLayersCommand}" IsVisible="{Binding ShowLayers}" />
                             </Grid>
+                            <Border Background="{DynamicResource RfSurface}"
+                                    BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" CornerRadius="4"
+                                    IsVisible="{Binding ShowLayers}" MaxHeight="190">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Preview.MeshLayers}" Padding="6,4">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:MeshLayerItem">
+                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="0,2">
+                                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsVisible}" VerticalAlignment="Center" />
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Subtitle}" FontSize="10" Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                    <Button Grid.Column="2" Classes="compact" Content="Solo" Height="22" Padding="7,0" FontSize="10"
+                                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ModelPreview.SoloLayerCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Show only this layer" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding HasRelations}">
                                 <ToggleButton Grid.Column="0" Classes="pill" Content="{Binding RelationsButtonText}"
                                               IsChecked="{Binding ShowRelations}" Height="26"

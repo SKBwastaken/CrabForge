@@ -944,6 +944,15 @@ public sealed partial class PreviewViewModel : ViewModelBase, IDisposable
     [RelayCommand(CanExecute = nameof(CanNavigateNext))]
     private void NextItem() => NavigateBy(1);
 
+    public void NavigateRandom()
+    {
+        if (_disposed || _siblings.Count <= 1) return;
+        int next = Random.Shared.Next(_siblings.Count);
+        if (next == _siblingIndex)
+            next = (next + 1) % _siblings.Count;
+        NavigateBy(next - _siblingIndex);
+    }
+
     public void NavigateBy(int delta)
     {
         if (_disposed || _siblings.Count <= 1) return;

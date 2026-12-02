@@ -267,6 +267,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _texturesFormatColumnWidth = cols.TexturesFormatWidth;
         _texturesSizeColumnWidth = cols.TexturesSizeWidth;
         _texturesLocationColumnWidth = cols.TexturesLocationWidth;
+        _texturesPreviewPaneWidth = cols.TexturesPreviewWidth;
         _audioShowGroupColumn = cols.AudioShowGroup;
         _audioShowTracksColumn = cols.AudioShowTracks;
         _audioShowLengthColumn = cols.AudioShowLength;
@@ -797,6 +798,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private double _texturesFormatColumnWidth = 175;
     [ObservableProperty] private double _texturesSizeColumnWidth = 82;
     [ObservableProperty] private double _texturesLocationColumnWidth = 155;
+    [ObservableProperty] private double _texturesPreviewPaneWidth = 360;
 
     [ObservableProperty] private bool _audioShowGroupColumn = true;
     [ObservableProperty] private bool _audioShowTracksColumn = true;
@@ -1153,6 +1155,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     partial void OnTexturesFormatColumnWidthChanged(double value) => SaveColumnLayout();
     partial void OnTexturesSizeColumnWidthChanged(double value) => SaveColumnLayout();
     partial void OnTexturesLocationColumnWidthChanged(double value) => SaveColumnLayout();
+    partial void OnTexturesPreviewPaneWidthChanged(double value) => SaveColumnLayout();
 
     partial void OnAudioShowGroupColumnChanged(bool value) => SaveColumnLayout();
     partial void OnAudioShowTracksColumnChanged(bool value) => SaveColumnLayout();
@@ -1319,6 +1322,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         TexturesFormatWidth = TexturesFormatColumnWidth,
         TexturesSizeWidth = TexturesSizeColumnWidth,
         TexturesLocationWidth = TexturesLocationColumnWidth,
+        TexturesPreviewWidth = TexturesPreviewPaneWidth,
         AudioShowGroup = AudioShowGroupColumn,
         AudioShowTracks = AudioShowTracksColumn,
         AudioShowLength = AudioShowLengthColumn,

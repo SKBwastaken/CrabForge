@@ -59,6 +59,7 @@ public sealed class ColumnLayout
     public double TexturesFormatWidth { get; set; } = 175;
     public double TexturesSizeWidth { get; set; } = 82;
     public double TexturesLocationWidth { get; set; } = 155;
+    public double TexturesPreviewWidth { get; set; } = 360;
 
     public bool AudioShowGroup { get; set; } = true;
     public bool AudioShowTracks { get; set; } = true;
@@ -139,6 +140,7 @@ public static class ColumnLayoutStore
                     loaded.TexturesFormatWidth = Math.Clamp(loaded.TexturesFormatWidth, 70, 800);
                     loaded.TexturesSizeWidth = Math.Clamp(loaded.TexturesSizeWidth, 50, 400);
                     loaded.TexturesLocationWidth = Math.Clamp(loaded.TexturesLocationWidth, 60, 1000);
+                    loaded.TexturesPreviewWidth = Math.Clamp(loaded.TexturesPreviewWidth, 240, 900);
                     loaded.AudioNameWidth = Math.Clamp(loaded.AudioNameWidth, 80, 1400);
                     loaded.AudioGroupWidth = Math.Clamp(loaded.AudioGroupWidth, 60, 600);
                     loaded.AudioTracksWidth = Math.Clamp(loaded.AudioTracksWidth, 44, 200);

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using RageForge.Core.Index;
 using RageForge.Core.Model;
 using RageForge.Core.Peds;
@@ -59,17 +60,70 @@ public sealed partial class PedsViewModel : ViewModelBase, IDisposable
     partial void OnFilterChanged(string value) => _ = RefreshAsync(debounce: false);
 
     private IReadOnlyList<DecodedMesh>? _allMeshes;
-    private bool _suppressGeometry;
+    private bool _suppressLayerUpdate;
 
-    public ObservableCollection<string> GeometryOptions { get; } = ["All"];
-    public bool HasGeometrySelector => GeometryOptions.Count > 1;
-    [ObservableProperty] private string _selectedGeometry = "All";
+    public ObservableCollection<MeshLayerItem> MeshLayers { get; } = [];
+    [ObservableProperty] private bool _showLayers;
+    public bool HasLayers => MeshLayers.Count > 1;
+    public string LayersButtonText => MeshLayers.Count > 0 ? $"Layers ({MeshLayers.Count})" : "Layers";
 
-    partial void OnSelectedGeometryChanged(string value)
+    [RelayCommand]
+    private void SoloLayer(MeshLayerItem? layer)
     {
-        if (_suppressGeometry || _allMeshes is not { Count: > 0 } all) return;
-        int idx = GeometryOptions.IndexOf(value);
-        Meshes = idx <= 0 || idx > all.Count ? all : [all[idx - 1]];
+        if (layer is null) return;
+        _suppressLayerUpdate = true;
+        try
+        {
+            for (int i = 0; i < MeshLayers.Count; i++)
+                MeshLayers[i].IsVisible = i == layer.Index;
+        }
+        finally
+        {
+            _suppressLayerUpdate = false;
+        }
+        ApplyLayerVisibility();
+    }
+
+    [RelayCommand]
+    private void ShowAllLayers()
+    {
+        _suppressLayerUpdate = true;
+        try
+        {
+            foreach (var l in MeshLayers) l.IsVisible = true;
+        }
+        finally
+        {
+            _suppressLayerUpdate = false;
+        }
+        ApplyLayerVisibility();
+    }
+
+    [RelayCommand]
+    private void HideAllLayers()
+    {
+        _suppressLayerUpdate = true;
+        try
+        {
+            foreach (var l in MeshLayers) l.IsVisible = false;
+        }
+        finally
+        {
+            _suppressLayerUpdate = false;
+        }
+        ApplyLayerVisibility();
+    }
+
+    private void ApplyLayerVisibility()
+    {
+        if (_suppressLayerUpdate || _allMeshes is null) return;
+        var visible = new List<DecodedMesh>(_allMeshes.Count);
+        for (int i = 0; i < _allMeshes.Count; i++)
+        {
+            if (i < MeshLayers.Count && !MeshLayers[i].IsVisible) continue;
+            visible.Add(_allMeshes[i]);
+        }
+        Meshes = visible;
     }
 
     partial void OnSelectedPedChanged(PedItem? value)
@@ -158,14 +212,23 @@ public sealed partial class PedsViewModel : ViewModelBase, IDisposable
             var assembled = await AssembleAsync(ped, catalog, cts.Token);
             if (cts.IsCancellationRequested) return;
             _allMeshes = assembled.Meshes;
-            _suppressGeometry = true;
-            GeometryOptions.Clear();
-            GeometryOptions.Add("All");
-            for (int i = 0; i < assembled.Meshes.Count; i++)
-                GeometryOptions.Add($"#{i + 1} · {assembled.Meshes[i].Indices.Count / 3:N0} tris");
-            SelectedGeometry = "All";
-            _suppressGeometry = false;
-            OnPropertyChanged(nameof(HasGeometrySelector));
+            _suppressLayerUpdate = true;
+            try
+            {
+                MeshLayers.Clear();
+                for (int i = 0; i < assembled.Meshes.Count; i++)
+                {
+                    var m = assembled.Meshes[i];
+                    string shaderLabel = m.Shader != 0 ? $"0x{m.Shader:X8}" : "default";
+                    MeshLayers.Add(new MeshLayerItem(i, m.Indices.Count / 3, shaderLabel, m.TextureHashes.Count, m.Texture is not null, ApplyLayerVisibility));
+                }
+            }
+            finally
+            {
+                _suppressLayerUpdate = false;
+            }
+            OnPropertyChanged(nameof(HasLayers));
+            OnPropertyChanged(nameof(LayersButtonText));
             Meshes = assembled.Meshes;
             long verts = assembled.Meshes.Sum(m => (long)m.Positions.Count);
             Info = $"{ped.Name}    {ped.KindLabel}    {ped.Pieces.Count} pieces    {assembled.Meshes.Count} meshes ({assembled.Textured} textured)    {verts:N0} vertices"

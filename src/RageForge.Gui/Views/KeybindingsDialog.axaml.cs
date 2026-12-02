@@ -20,6 +20,7 @@ public partial class KeybindingsDialog : Window
         BtnNextSub.Click += (_, _) => BeginCapture("NextSubItem", BtnNextSub);
         BtnPlayPause.Click += (_, _) => BeginCapture("PlayPause", BtnPlayPause);
         BtnMute.Click += (_, _) => BeginCapture("ToggleMute", BtnMute);
+        BtnRandomAsset.Click += (_, _) => BeginCapture("RandomAsset", BtnRandomAsset);
         ResetButton.Click += (_, _) =>
         {
             _capturing = null;
@@ -61,6 +62,7 @@ public partial class KeybindingsDialog : Window
             "NextSubItem" => c with { NextSubItem = keyName },
             "PlayPause" => c with { PlayPause = keyName },
             "ToggleMute" => c with { ToggleMute = keyName },
+            "RandomAsset" => c with { RandomAsset = keyName },
             _ => c,
         };
         _capturing = null;
@@ -77,5 +79,6 @@ public partial class KeybindingsDialog : Window
         BtnNextSub.Content = s.NextSubItem.ToString();
         BtnPlayPause.Content = s.PlayPause.ToString();
         BtnMute.Content = s.ToggleMute.ToString();
+        BtnRandomAsset.Content = s.RandomAsset.ToString();
     }
 }

@@ -14,8 +14,18 @@ public static class ChangelogStore
     public static IReadOnlyList<ChangelogRelease> Releases { get; } =
     [
         new(
-            "v0.12.1",
+            "v0.12.2",
             "Current Release",
+            "Smooth GPU Texture Zoom, Toggleable Model Layers & Random Asset Keybind",
+            [
+                "Textures preview right-hand sidebar width is now persistent across sessions.",
+                "Replaced ScrollViewer-based image zoom with GPU RenderTransform cursor-anchored wheel zoom and drag-pan in both the Textures preview and ViewerWindow, eliminating layout flicker and scaling artifacts.",
+                "Added collapsible Layers (N) checklists with per-layer visibility checkboxes, Solo, All, and None controls to both the 3D Model Preview sidebar and Models -> Peds.",
+                "Added a configurable Random Asset keybind (default: X, rebindable under Settings -> Keybindings...) to jump to a random asset in the active list across Explorer, Models, Peds, Textures, Audio, Radio, Favorites, and ViewerWindow.",
+            ]),
+        new(
+            "v0.12.1",
+            "Previous Release",
             "Rename, Color & Preset Tagging in Textures & Models Tabs",
             [
                 "Added Rename... (F2 / R), Set Color, Apply Preset, Preset hotkeys, and multi-select batch tagging/renaming to both the Textures and Models tabs.",

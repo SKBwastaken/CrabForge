@@ -24,6 +24,12 @@ public partial class MainWindow : Window
     private double _audioPaneWidth = 360;
     private double _modelPaneWidth;
     private bool _lastPreviewWasModel;
+    private Point? _lastTextureDrag;
+    private double _texZoomScale = 1.0;
+    private double _texPanX;
+    private double _texPanY;
+    private readonly ScaleTransform _texScaleTransform = new(1, 1);
+    private readonly TranslateTransform _texTranslateTransform = new(0, 0);
 
     private readonly System.Collections.Generic.List<int> _findMatchIndices = [];
     private int _findMatchPos = -1;
@@ -234,6 +240,44 @@ public partial class MainWindow : Window
                 e.Handled = true;
             }
         };
+        TexturesPreviewSplitter.DragCompleted += (_, _) =>
+        {
+            if (Vm is { } vm && TexturesMainGrid.ColumnDefinitions.Count >= 5)
+            {
+                double w = TexturesMainGrid.ColumnDefinitions[4].ActualWidth;
+                if (w >= 240)
+                    vm.TexturesPreviewPaneWidth = Math.Clamp(Math.Round(w), 240, 900);
+            }
+        };
+        TexturePreviewImage.RenderTransform = new TransformGroup
+        {
+            Children = { _texScaleTransform, _texTranslateTransform },
+        };
+        TexturePreviewHost.AddHandler(PointerWheelChangedEvent, OnTexturePreviewWheel, RoutingStrategies.Tunnel);
+        TexturePreviewHost.PointerPressed += (_, e) =>
+        {
+            if (Vm is not { Textures.IsPreviewZoomed: true } || !e.GetCurrentPoint(TexturePreviewHost).Properties.IsLeftButtonPressed) return;
+            _lastTextureDrag = e.GetPosition(TexturePreviewHost);
+            e.Pointer.Capture(TexturePreviewHost);
+        };
+        TexturePreviewHost.PointerReleased += (_, e) =>
+        {
+            _lastTextureDrag = null;
+            if (e.Pointer.Captured == TexturePreviewHost)
+                e.Pointer.Capture(null);
+        };
+        TexturePreviewHost.PointerMoved += (_, e) =>
+        {
+            if (_lastTextureDrag is not { } last || Vm is not { Textures.IsPreviewZoomed: true }) return;
+            var p = e.GetPosition(TexturePreviewHost);
+            var delta = p - last;
+            _texPanX += delta.X;
+            _texPanY += delta.Y;
+            ClampTexturePreviewPan();
+            ApplyTexturePreviewTransform();
+            _lastTextureDrag = p;
+        };
+        TexturePreviewHost.DoubleTapped += (_, _) => Vm?.Textures.ResetPreviewZoom();
         ModelCtxFavorite.Click += async (_, _) => await FavoriteRowAsync(ModelsList.SelectedItem as RowItem);
         ModelCtxUnfavorite.Click += (_, _) => UnfavoriteRow(ModelsList.SelectedItem as RowItem);
         ModelCtxRename.Click += async (_, _) => await RenameSelectedAsync();
@@ -768,6 +812,13 @@ public partial class MainWindow : Window
                 }
             };
             UpdateGalleryColumns();
+            if (TexturesMainGrid.ColumnDefinitions.Count >= 5)
+                TexturesMainGrid.ColumnDefinitions[4].Width = new GridLength(vm.TexturesPreviewPaneWidth, GridUnitType.Pixel);
+            vm.Textures.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(TexturesViewModel.PreviewImage) or nameof(TexturesViewModel.PreviewZoom))
+                    UpdateTexturePreviewZoomedSize();
+            };
         };
         Opened += async (_, _) =>
         {
@@ -946,6 +997,16 @@ public partial class MainWindow : Window
                 _ = RenameSelectedAsync();
             e.Handled = true;
             return;
+        }
+
+        if (e.Source is not TextBox && e.KeyModifiers == KeyModifiers.None
+            && e.Key == KeybindingsStore.Shared.RandomAsset && Vm is not null)
+        {
+            if (SelectRandomActiveItem())
+            {
+                e.Handled = true;
+                return;
+            }
         }
 
         if (Vm is { IsPedsMode: true } pedVm && e.Source is not TextBox && e.KeyModifiers == KeyModifiers.None && pedVm.Peds.Peds.Count > 0)
@@ -2258,6 +2319,154 @@ public partial class MainWindow : Window
         });
         if (file?.TryGetLocalPath() is { } path)
             await vm.AudioPreview.ExportSelectedWavAsync(path);
+    }
+
+    private bool SelectRandomActiveItem()
+    {
+        if (Vm is not { } vm) return false;
+        var rng = Random.Shared;
+
+        if (vm.IsPedsMode && vm.Peds.Peds.Count > 0)
+        {
+            int idx = PickDifferentIndex(vm.Peds.Peds.Count, PedList.SelectedIndex, rng);
+            PedList.SelectedIndex = idx;
+            PedList.ScrollIntoView(vm.Peds.Peds[idx]);
+            return true;
+        }
+        if (vm.IsModelsMode && vm.Models.Items.Count > 0)
+        {
+            int idx = PickDifferentIndex(vm.Models.Items.Count, ModelsList.SelectedIndex, rng);
+            ModelsList.SelectedIndex = idx;
+            ModelsList.ScrollIntoView(vm.Models.Items[idx]);
+            return true;
+        }
+        if (vm.IsTexturesMode && vm.Textures.Items.Count > 0)
+        {
+            int idx = PickDifferentIndex(vm.Textures.Items.Count, TexturesList.SelectedIndex, rng);
+            TexturesList.SelectedIndex = idx;
+            TexturesList.ScrollIntoView(vm.Textures.Items[idx]);
+            return true;
+        }
+        if (vm.IsAudioMode && vm.AudioLibrary.Items.Count > 0)
+        {
+            int idx = PickDifferentIndex(vm.AudioLibrary.Items.Count, AudioLibraryList.SelectedIndex, rng);
+            AudioLibraryList.SelectedIndex = idx;
+            AudioLibraryList.ScrollIntoView(vm.AudioLibrary.Items[idx]);
+            return true;
+        }
+        if (vm.IsRadioMode)
+        {
+            if (vm.Radio.IsSongsMode && vm.Radio.Songs.Count > 0)
+            {
+                int idx = PickDifferentIndex(vm.Radio.Songs.Count, RadioSongList.SelectedIndex, rng);
+                RadioSongList.SelectedIndex = idx;
+                RadioSongList.ScrollIntoView(vm.Radio.Songs[idx]);
+                return true;
+            }
+            if (vm.Radio.IsStationPlaylistMode && vm.Radio.StationTracks.Count > 0)
+            {
+                int idx = PickDifferentIndex(vm.Radio.StationTracks.Count, RadioStationTrackList.SelectedIndex, rng);
+                RadioStationTrackList.SelectedIndex = idx;
+                RadioStationTrackList.ScrollIntoView(vm.Radio.StationTracks[idx]);
+                return true;
+            }
+            if (vm.Radio.Banks.Count > 0)
+            {
+                int idx = PickDifferentIndex(vm.Radio.Banks.Count, RadioBankList.SelectedIndex, rng);
+                RadioBankList.SelectedIndex = idx;
+                RadioBankList.ScrollIntoView(vm.Radio.Banks[idx]);
+                return true;
+            }
+        }
+        if (vm.IsFavoritesMode && vm.Favorites.Items.Count > 0)
+        {
+            int idx = PickDifferentIndex(vm.Favorites.Items.Count, FavList.SelectedIndex, rng);
+            FavList.SelectedIndex = idx;
+            FavList.ScrollIntoView(vm.Favorites.Items[idx]);
+            return true;
+        }
+        if (vm.IsExplorerMode && vm.Rows.Count > 0)
+        {
+            var fileIndices = new System.Collections.Generic.List<int>(vm.Rows.Count);
+            for (int i = 0; i < vm.Rows.Count; i++)
+                if (!vm.Rows[i].IsFolder) fileIndices.Add(i);
+            if (fileIndices.Count == 0) return false;
+            int curPos = vm.SelectedRow is { } cur ? fileIndices.IndexOf(vm.Rows.IndexOf(cur)) : -1;
+            int pick = fileIndices[PickDifferentIndex(fileIndices.Count, curPos, rng)];
+            ScrollToRow(vm.Rows[pick], pick);
+            return true;
+        }
+        return false;
+    }
+
+    private static int PickDifferentIndex(int count, int current, Random rng)
+    {
+        if (count <= 1) return 0;
+        int next = rng.Next(count);
+        if (next == current)
+            next = (next + 1) % count;
+        return next;
+    }
+
+    private void OnTexturePreviewWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (Vm is not { Textures: { PreviewImage: { } bmp } tex } || e.Delta.Y == 0) return;
+        double oldScale = _texZoomScale;
+        double nextScale = Math.Clamp(oldScale * (e.Delta.Y > 0 ? 1.2 : 1.0 / 1.2), 1.0, 24.0);
+        if (nextScale <= 1.02)
+        {
+            _texZoomScale = 1.0;
+            _texPanX = 0;
+            _texPanY = 0;
+            ApplyTexturePreviewTransform();
+            tex.PreviewZoom = null;
+            e.Handled = true;
+            return;
+        }
+
+        var mouse = e.GetPosition(TexturePreviewHost);
+        var center = TexturePreviewImage.Bounds.Center;
+        double mx = mouse.X - center.X;
+        double my = mouse.Y - center.Y;
+        double factor = nextScale / oldScale;
+        _texPanX = mx - (mx - _texPanX) * factor;
+        _texPanY = my - (my - _texPanY) * factor;
+        _texZoomScale = nextScale;
+        ClampTexturePreviewPan();
+        ApplyTexturePreviewTransform();
+
+        double fitScale = Math.Min(
+            Math.Max(1, TexturePreviewHost.Bounds.Width - 24) / Math.Max(1, bmp.PixelSize.Width),
+            Math.Max(1, TexturePreviewHost.Bounds.Height - 24) / Math.Max(1, bmp.PixelSize.Height));
+        tex.PreviewZoom = fitScale * nextScale;
+        e.Handled = true;
+    }
+
+    private void ClampTexturePreviewPan()
+    {
+        double maxX = Math.Max(0, TexturePreviewHost.Bounds.Width * (_texZoomScale - 1.0) * 0.55 + 40);
+        double maxY = Math.Max(0, TexturePreviewHost.Bounds.Height * (_texZoomScale - 1.0) * 0.55 + 40);
+        _texPanX = Math.Clamp(_texPanX, -maxX, maxX);
+        _texPanY = Math.Clamp(_texPanY, -maxY, maxY);
+    }
+
+    private void ApplyTexturePreviewTransform()
+    {
+        _texScaleTransform.ScaleX = _texZoomScale;
+        _texScaleTransform.ScaleY = _texZoomScale;
+        _texTranslateTransform.X = _texPanX;
+        _texTranslateTransform.Y = _texPanY;
+    }
+
+    private void UpdateTexturePreviewZoomedSize()
+    {
+        if (Vm?.Textures.PreviewZoom is null)
+        {
+            _texZoomScale = 1.0;
+            _texPanX = 0;
+            _texPanY = 0;
+            ApplyTexturePreviewTransform();
+        }
     }
 
     private async Task ExportSelectedTexturePngAsync()

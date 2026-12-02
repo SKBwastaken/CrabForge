@@ -134,6 +134,7 @@ public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposabl
     [ObservableProperty] private bool _wireframe;
     [ObservableProperty] private bool _texturesEnabled = true;
     [ObservableProperty] private bool _lockCamera;
+    [ObservableProperty] private bool _showLayers;
     [ObservableProperty] private bool _showRelations;
     [ObservableProperty] private bool _isSceneMode;
     [ObservableProperty]
@@ -162,7 +163,22 @@ public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposabl
     public ObservableCollection<string> GeometryOptions { get; } = [];
     public ObservableCollection<ModelTextureRelation> TextureRelations { get; } = [];
     public bool HasGeometrySelector => GeometryOptions.Count > 1;
+    public bool HasLayers => Preview?.MeshLayers.Count > 1;
+    public string LayersButtonText => Preview?.MeshLayers.Count is > 0 and var n ? $"Layers ({n})" : "Layers";
     public bool HasRelations => TextureRelations.Count > 0;
+
+    [RelayCommand]
+    private void SoloLayer(MeshLayerItem? layer)
+    {
+        if (layer is not null)
+            Preview?.ShowMeshLayer(layer.Index);
+    }
+
+    [RelayCommand]
+    private void ShowAllLayers() => Preview?.ShowAllMeshesCommand.Execute(null);
+
+    [RelayCommand]
+    private void HideAllLayers() => Preview?.HideAllMeshesCommand.Execute(null);
     public bool CanExportAllRelations => TextureRelations.Any(r => r.CanExport);
     public string RelationsButtonText => TextureRelations.Count > 0 ? $"Relations ({TextureRelations.Count})" : "Relations";
     public bool HasTextureStats => !string.IsNullOrEmpty(TextureStats);
@@ -207,6 +223,8 @@ public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposabl
         SelectedGeometry = "All";
         _suppressGeometry = false;
         OnPropertyChanged(nameof(HasGeometrySelector));
+        OnPropertyChanged(nameof(HasLayers));
+        OnPropertyChanged(nameof(LayersButtonText));
         ClearRelations();
 
         var old = Preview;
@@ -255,6 +273,8 @@ public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposabl
         foreach (var layer in preview.MeshLayers)
             GeometryOptions.Add(layer.Label);
         OnPropertyChanged(nameof(HasGeometrySelector));
+        OnPropertyChanged(nameof(HasLayers));
+        OnPropertyChanged(nameof(LayersButtonText));
         await PopulateRelationsAsync(preview, generation, cts.Token);
     }
 
@@ -498,6 +518,8 @@ public sealed partial class ModelPreviewViewModel : ObservableObject, IDisposabl
         SelectedGeometry = "All";
         _suppressGeometry = false;
         OnPropertyChanged(nameof(HasGeometrySelector));
+        OnPropertyChanged(nameof(HasLayers));
+        OnPropertyChanged(nameof(LayersButtonText));
         ClearRelations();
     }
 

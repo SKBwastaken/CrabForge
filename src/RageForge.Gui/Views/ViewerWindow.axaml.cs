@@ -15,6 +15,11 @@ public partial class ViewerWindow : Window
 {
     private Point? _lastDrag;
     private Point? _lastImageDrag;
+    private double _imageScale = 1.0;
+    private double _imagePanX;
+    private double _imagePanY;
+    private readonly Avalonia.Media.ScaleTransform _imageScaleTransform = new(1, 1);
+    private readonly Avalonia.Media.TranslateTransform _imageTranslateTransform = new(0, 0);
     private bool _isScrubbingVideo;
 
     public ViewerWindow()
@@ -64,6 +69,10 @@ public partial class ViewerWindow : Window
         };
         TrackList.DoubleTapped += (_, _) => Vm?.PlayAudioCommand.Execute(null);
 
+        ZoomedImage.RenderTransform = new Avalonia.Media.TransformGroup
+        {
+            Children = { _imageScaleTransform, _imageTranslateTransform },
+        };
         ImageHost.AddHandler(PointerWheelChangedEvent, OnImageWheel, RoutingStrategies.Tunnel);
         ImageHost.PointerPressed += (_, e) =>
         {
@@ -82,9 +91,10 @@ public partial class ViewerWindow : Window
             if (_lastImageDrag is not { } last || Vm is not { IsImageZoomed: true }) return;
             var p = e.GetPosition(ImageHost);
             var delta = p - last;
-            ImageScroller.Offset = new Vector(
-                Math.Max(0, ImageScroller.Offset.X - delta.X),
-                Math.Max(0, ImageScroller.Offset.Y - delta.Y));
+            _imagePanX += delta.X;
+            _imagePanY += delta.Y;
+            ClampViewerImagePan();
+            ApplyViewerImageTransform();
             _lastImageDrag = p;
         };
         ImageHost.DoubleTapped += (_, _) => Vm?.ResetImageZoom();
@@ -232,6 +242,12 @@ public partial class ViewerWindow : Window
             }
             if (vm.Scene is null && !Gpu.FirstPersonMode)
             {
+                if (e.Key == kb.RandomAsset)
+                {
+                    vm.NavigateRandom();
+                    e.Handled = true;
+                    return;
+                }
                 bool hasSubList = (vm.IsImage && vm.HasDictionary) || (vm.IsAudio && vm.Tracks.Count > 0);
                 if (e.Key == kb.PrevFile || e.Key == Key.Up)
                 {
@@ -308,20 +324,62 @@ public partial class ViewerWindow : Window
     private void OnImageWheel(object? sender, PointerWheelEventArgs e)
     {
         if (Vm is not { IsImage: true, Image: { } bmp } vm || e.Delta.Y == 0) return;
-        double fitW = Math.Max(1, ImageHost.Bounds.Width - 24) / bmp.PixelSize.Width;
-        double fitH = Math.Max(1, ImageHost.Bounds.Height - 24) / bmp.PixelSize.Height;
-        double current = vm.ImageZoom ?? Math.Clamp(Math.Min(1.0, Math.Min(fitW, fitH)), 0.05, 1.0);
-        double next = Math.Clamp(current * (e.Delta.Y > 0 ? 1.2 : 1.0 / 1.2), 0.1, 16.0);
-        vm.ImageZoom = next;
-        UpdateZoomedImageSize();
+        double oldScale = _imageScale;
+        double nextScale = Math.Clamp(oldScale * (e.Delta.Y > 0 ? 1.2 : 1.0 / 1.2), 1.0, 24.0);
+        if (nextScale <= 1.02)
+        {
+            _imageScale = 1.0;
+            _imagePanX = 0;
+            _imagePanY = 0;
+            ApplyViewerImageTransform();
+            vm.ImageZoom = null;
+            e.Handled = true;
+            return;
+        }
+
+        var mouse = e.GetPosition(ImageHost);
+        var center = ZoomedImage.Bounds.Center;
+        double mx = mouse.X - center.X;
+        double my = mouse.Y - center.Y;
+        double factor = nextScale / oldScale;
+        _imagePanX = mx - (mx - _imagePanX) * factor;
+        _imagePanY = my - (my - _imagePanY) * factor;
+        _imageScale = nextScale;
+        ClampViewerImagePan();
+        ApplyViewerImageTransform();
+
+        double fitScale = Math.Min(1.0, Math.Min(
+            Math.Max(1, ImageHost.Bounds.Width - 24) / Math.Max(1, bmp.PixelSize.Width),
+            Math.Max(1, ImageHost.Bounds.Height - 24) / Math.Max(1, bmp.PixelSize.Height)));
+        vm.ImageZoom = fitScale * nextScale;
         e.Handled = true;
+    }
+
+    private void ClampViewerImagePan()
+    {
+        double maxX = Math.Max(0, ImageHost.Bounds.Width * (_imageScale - 1.0) * 0.55 + 40);
+        double maxY = Math.Max(0, ImageHost.Bounds.Height * (_imageScale - 1.0) * 0.55 + 40);
+        _imagePanX = Math.Clamp(_imagePanX, -maxX, maxX);
+        _imagePanY = Math.Clamp(_imagePanY, -maxY, maxY);
+    }
+
+    private void ApplyViewerImageTransform()
+    {
+        _imageScaleTransform.ScaleX = _imageScale;
+        _imageScaleTransform.ScaleY = _imageScale;
+        _imageTranslateTransform.X = _imagePanX;
+        _imageTranslateTransform.Y = _imagePanY;
     }
 
     private void UpdateZoomedImageSize()
     {
-        if (Vm is not { Image: { } bmp, ImageZoom: { } zoom }) return;
-        ZoomedImage.Width = Math.Max(1, bmp.PixelSize.Width * zoom);
-        ZoomedImage.Height = Math.Max(1, bmp.PixelSize.Height * zoom);
+        if (Vm?.ImageZoom is null)
+        {
+            _imageScale = 1.0;
+            _imagePanX = 0;
+            _imagePanY = 0;
+            ApplyViewerImageTransform();
+        }
     }
 
     private void ScrubToPointer(PointerEventArgs e)

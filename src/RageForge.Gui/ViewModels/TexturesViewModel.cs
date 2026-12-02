@@ -188,7 +188,16 @@ public sealed partial class TexturesViewModel : ViewModelBase, IDisposable
     }
 
     [ObservableProperty] private Bitmap? _previewImage;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPreviewZoomed), nameof(PreviewZoomText))]
+    private double? _previewZoom;
     [ObservableProperty] private bool _isPreviewLoading;
+
+    public bool IsPreviewZoomed => PreviewZoom is not null;
+    public string PreviewZoomText => PreviewZoom is { } z ? $"{Math.Round(z * 100):0}%" : "Fit";
+
+    [RelayCommand]
+    public void ResetPreviewZoom() => PreviewZoom = null;
     [ObservableProperty] private string _previewTitle = "No texture selected";
     [ObservableProperty] private string _previewSubtitle = "Select a texture or #td dictionary to preview it.";
     [ObservableProperty] private string _previewMeta = string.Empty;
@@ -654,6 +663,7 @@ public sealed partial class TexturesViewModel : ViewModelBase, IDisposable
         _rawW = 0;
         _rawH = 0;
         _rawPngBytes = null;
+        PreviewZoom = null;
         ResetChannelFlags();
         OnPropertyChanged(nameof(CanFilterChannels));
         CanExportPng = false;

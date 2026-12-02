@@ -10,7 +10,7 @@
         <TextBlock Text="Click a button, then press any key to rebind. Applies within the active directory only."
                    TextWrapping="Wrap" Foreground="{DynamicResource RfSubtle}" FontSize="12" />
 
-        <Grid ColumnDefinitions="*,140" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8" Margin="0,4">
+        <Grid ColumnDefinitions="*,140" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8" Margin="0,4">
             <TextBlock Grid.Row="0" Grid.Column="0" Text="Previous file" VerticalAlignment="Center" />
             <Button Grid.Row="0" Grid.Column="1" Name="BtnPrevFile" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
 
@@ -28,6 +28,9 @@
 
             <TextBlock Grid.Row="5" Grid.Column="0" Text="Mute / Unmute" VerticalAlignment="Center" />
             <Button Grid.Row="5" Grid.Column="1" Name="BtnMute" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+
+            <TextBlock Grid.Row="6" Grid.Column="0" Text="Random asset (active list)" VerticalAlignment="Center" />
+            <Button Grid.Row="6" Grid.Column="1" Name="BtnRandomAsset" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
         </Grid>
 
         <DockPanel Margin="0,6,0,0">

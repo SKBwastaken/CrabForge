@@ -12,7 +12,8 @@ public sealed record KeybindingsConfig(
     string PrevSubItem = "A",
     string NextSubItem = "D",
     string PlayPause = "Space",
-    string ToggleMute = "M");
+    string ToggleMute = "M",
+    string RandomAsset = "X");
 
 public sealed class KeybindingsStore
 {
@@ -37,6 +38,7 @@ public sealed class KeybindingsStore
     public Key NextSubItem => ParseKey(_config.NextSubItem, Key.D);
     public Key PlayPause => ParseKey(_config.PlayPause, Key.Space);
     public Key ToggleMute => ParseKey(_config.ToggleMute, Key.M);
+    public Key RandomAsset => ParseKey(_config.RandomAsset, Key.X);
 
     public void Update(KeybindingsConfig config)
     {
