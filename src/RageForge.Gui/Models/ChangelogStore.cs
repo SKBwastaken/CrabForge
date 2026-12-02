@@ -14,8 +14,16 @@ public static class ChangelogStore
     public static IReadOnlyList<ChangelogRelease> Releases { get; } =
     [
         new(
-            "v0.11.0",
+            "v0.11.1",
             "Current Release",
+            "Native Linux x64 Support & Song-Specific Radio Host Matching",
+            [
+                "Added native Linux x64 GUI & CLI support (PR #1 by Eazykiller): PulseAudio/PipeWire audio output (PulseAudioOut), Wine Bink 2 video lookup, case-insensitive archive scanning, Linux shell updater, install/publish scripts, and automated CrabForge-gui-linux-x64.zip GitHub releases.",
+                "Added optional song-specific Host intro/outro matching (forSong in radio_catalog.json and Host: <SongTitle> labels) plus a standalone local faster-whisper matching helper (tools/match_radio_hosts.py).",
+            ]),
+        new(
+            "v0.11.0",
+            "Previous Release",
             "Live Radio Mode, Synchronized Station Zapping & Right-Pane FPS Fix",
             [
                 "Upgraded the Radio Simulator into a full Live Radio Mode with a synchronized 60-minute broadcast clock across all stations, instant zapping (< Prev / Skip / Next > or clicking another station while listening), optional 85 ms radio tuning static, shared global ads & news toggle, live track progress bar, and selectable 15 / 30 / 60 min WAV mix export.",
