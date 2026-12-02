@@ -411,6 +411,8 @@ public sealed partial class TexturesViewModel : ViewModelBase, IDisposable
         if (_all.Count == 0) return;
         foreach (var row in _all)
             _annotate(row);
+        if (SelectedItem is { } sel)
+            PreviewTitle = sel.DisplayName;
         OnPropertyChanged(nameof(SelectedFavoriteGlyph));
         OnPropertyChanged(nameof(SelectedFavoriteTip));
         _ = ApplyFilterAsync(rebuildChips: false);

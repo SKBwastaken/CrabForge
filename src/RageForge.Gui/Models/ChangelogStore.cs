@@ -14,8 +14,16 @@ public static class ChangelogStore
     public static IReadOnlyList<ChangelogRelease> Releases { get; } =
     [
         new(
-            "v0.12.0",
+            "v0.12.1",
             "Current Release",
+            "Rename, Color & Preset Tagging in Textures & Models Tabs",
+            [
+                "Added Rename... (F2 / R), Set Color, Apply Preset, Preset hotkeys, and multi-select batch tagging/renaming to both the Textures and Models tabs.",
+                "Live Texture Preview title now updates immediately when renaming a texture.",
+            ]),
+        new(
+            "v0.12.0",
+            "Previous Release",
             "Radio Redesign, Unified Models Hub, Textures Tab, 3D Relations & BCPack BC1 Fix",
             [
                 "Redesigned the Radio tab into two clean sub-tabs (Live Radio | Browse & Manage) with a dedicated Hero Player Card, full-height station list, horizontal mix settings/export bar, slim playback mini-bar when browsing, and station playlists ordered with Songs first and Host/Chatter/Ads cleanly underneath.",

@@ -527,6 +527,9 @@
                                 <MenuItem Header="Reveal in Archive" Name="ModelCtxRevealInArchive" />
                                 <MenuItem Header="Export .glb..." Name="ModelCtxExportGlb" />
                                 <Separator />
+                                <MenuItem Header="Rename..." Name="ModelCtxRename" />
+                                <MenuItem Header="Set Color" Name="ModelCtxColor" />
+                                <MenuItem Header="Apply Preset" Name="ModelCtxPresets" />
                                 <MenuItem Header="Add / Rename Favorite..." Name="ModelCtxFavorite" />
                                 <MenuItem Header="Remove from Favorites" Name="ModelCtxUnfavorite" />
                                 <Separator />
@@ -750,7 +753,7 @@
 
                     <Panel>
                     <ListBox Name="TexturesList" Classes="details" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
-                             Background="{DynamicResource RfSurface}"
+                             SelectionMode="Multiple" Background="{DynamicResource RfSurface}"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto">
                         <ListBox.ContextMenu>
                             <ContextMenu>
@@ -758,6 +761,9 @@
                                 <MenuItem Header="Export .png..." Name="TextureCtxExportPng" />
                                 <MenuItem Header="Reveal in Archive" Name="TextureCtxRevealInArchive" />
                                 <Separator />
+                                <MenuItem Header="Rename..." Name="TextureCtxRename" />
+                                <MenuItem Header="Set Color" Name="TextureCtxColor" />
+                                <MenuItem Header="Apply Preset" Name="TextureCtxPresets" />
                                 <MenuItem Header="Add / Rename Favorite..." Name="TextureCtxFavorite" />
                                 <MenuItem Header="Remove from Favorites" Name="TextureCtxUnfavorite" />
                                 <Separator />

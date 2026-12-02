@@ -84,6 +84,8 @@ public partial class MainWindow : Window
         PopulateColorMenu(CtxColor);
         PopulateColorMenu(AudioCtxColor);
         PopulateColorMenu(RadioCtxColor);
+        PopulateColorMenu(ModelCtxColor);
+        PopulateColorMenu(TextureCtxColor);
         PopulatePresetsMenus();
         PresetStore.Shared.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(PopulatePresetsMenus);
         PopulateTagVisibilityMenu();
@@ -222,9 +224,19 @@ public partial class MainWindow : Window
         };
         TextureCtxFavorite.Click += async (_, _) => await FavoriteRowAsync(TexturesList.SelectedItem as RowItem);
         TextureCtxUnfavorite.Click += (_, _) => UnfavoriteRow(TexturesList.SelectedItem as RowItem);
+        TextureCtxRename.Click += async (_, _) => await RenameSelectedAsync();
         TextureFavButton.Click += async (_, _) => await FavoriteRowAsync(Vm?.Textures.SelectedItem);
+        TexturesList.KeyDown += async (_, e) =>
+        {
+            if (e.Key == Key.F2 && TexturesList.SelectedItem is RowItem)
+            {
+                await RenameSelectedAsync();
+                e.Handled = true;
+            }
+        };
         ModelCtxFavorite.Click += async (_, _) => await FavoriteRowAsync(ModelsList.SelectedItem as RowItem);
         ModelCtxUnfavorite.Click += (_, _) => UnfavoriteRow(ModelsList.SelectedItem as RowItem);
+        ModelCtxRename.Click += async (_, _) => await RenameSelectedAsync();
         ModelExportAllRelationsButton.Click += async (_, _) => await ExportAllModelRelationsPngAsync();
         PedAutoRotateToggle.IsCheckedChanged += (_, _) => PedViewport.AutoRotate = PedAutoRotateToggle.IsChecked == true;
         PedWireframeToggle.IsCheckedChanged += (_, _) => PedViewport.Wireframe = PedWireframeToggle.IsChecked == true;
@@ -846,7 +858,7 @@ public partial class MainWindow : Window
                 return;
             }
         }
-        if (e.Source is not TextBox && Vm is { } presetVm && (presetVm.IsExplorerMode || presetVm.IsModelsMode || presetVm.IsAudioMode || presetVm.IsRadioMode || presetVm.IsFavoritesMode)
+        if (e.Source is not TextBox && Vm is { } presetVm && (presetVm.IsExplorerMode || presetVm.IsModelsMode || presetVm.IsTexturesMode || presetVm.IsAudioMode || presetVm.IsRadioMode || presetVm.IsFavoritesMode)
             && PresetStore.Shared.FindByKey(e) is { } matchedPreset)
         {
             ApplyPresetToSelected(matchedPreset);
@@ -926,7 +938,7 @@ public partial class MainWindow : Window
             return;
         }
         if (e.Source is not TextBox && e.Key == Key.R && e.KeyModifiers == KeyModifiers.None
-            && Vm is { } renameVm && (renameVm.IsExplorerMode || renameVm.IsAudioMode || renameVm.IsRadioMode || renameVm.IsFavoritesMode))
+            && Vm is { } renameVm && (renameVm.IsExplorerMode || renameVm.IsModelsMode || renameVm.IsTexturesMode || renameVm.IsAudioMode || renameVm.IsRadioMode || renameVm.IsFavoritesMode))
         {
             if (renameVm.IsExplorerMode && IsInside(e.Source, Tree) && Tree.SelectedItem is TreeNode treeNode)
                 _ = EditTreeNoteAsync(treeNode);
@@ -1724,6 +1736,7 @@ public partial class MainWindow : Window
                 : (RadioBankList.SelectedItem as RadioBankItem ?? vm.Radio.SelectedBank)?.Row;
         if (vm.IsAudioMode) return (AudioLibraryList.SelectedItem as AudioRowItem ?? vm.AudioLibrary.SelectedItem)?.Row;
         if (vm.IsModelsMode) return ModelsList.SelectedItem as RowItem;
+        if (vm.IsTexturesMode) return TexturesList.SelectedItem as RowItem ?? vm.Textures.SelectedItem;
         return vm.SelectedRow;
     }
 
@@ -1773,6 +1786,8 @@ public partial class MainWindow : Window
         PopulatePresetsMenu(CtxPresets);
         PopulatePresetsMenu(AudioCtxPresets);
         PopulatePresetsMenu(RadioCtxPresets);
+        PopulatePresetsMenu(ModelCtxPresets);
+        PopulatePresetsMenu(TextureCtxPresets);
     }
 
     private void PopulatePresetsMenu(MenuItem parent)
@@ -1823,6 +1838,8 @@ public partial class MainWindow : Window
                 ? (AudioLibraryList.SelectedItems?.OfType<AudioRowItem>().Select(a => a.Row).ToList() ?? [])
                 : vm.IsModelsMode
                     ? (ModelsList.SelectedItems?.OfType<RowItem>().ToList() ?? [])
+                : vm.IsTexturesMode
+                    ? (TexturesList.SelectedItems?.OfType<RowItem>().ToList() ?? [])
                 : vm.IsExplorerMode && !vm.IsGalleryView
                     ? (List.SelectedItems?.OfType<RowItem>().ToList() ?? [])
                     : (ActiveSelectedRow() is { } r ? [r] : []);
@@ -2111,7 +2128,7 @@ public partial class MainWindow : Window
     private async Task RenameSelectedAsync()
     {
         if (Vm is not { } vm) return;
-        if ((vm.IsExplorerMode && !vm.IsGalleryView) || vm.IsAudioMode || vm.IsRadioMode)
+        if ((vm.IsExplorerMode && !vm.IsGalleryView) || vm.IsModelsMode || vm.IsTexturesMode || vm.IsAudioMode || vm.IsRadioMode)
         {
             var selected = SelectedActionRows();
             if (selected.Count > 1)
