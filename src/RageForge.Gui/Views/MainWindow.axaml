@@ -787,6 +787,10 @@
                                                 IsEnabled="{Binding CanExportSimulationMix}"
                                                 ToolTip.Tip="Render a simulated station broadcast to a WAV file" />
                                     </Grid>
+                                    <Button Name="RadioImportCatalogButton" Classes="compact" Height="26"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                            Content="Import Radio Catalog..."
+                                            ToolTip.Tip="Import a local radio_catalog.json file for station playlists, artists, and song-matched host lines" />
                                 </StackPanel>
                             </Expander>
                         </StackPanel>

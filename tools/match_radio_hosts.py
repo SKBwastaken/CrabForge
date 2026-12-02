@@ -29,6 +29,31 @@ DEFAULT_WAV_DIR = Path("host_wavs")
 DEFAULT_MODEL = "small"
 DEFAULT_MIN_SCORE = 0.86
 
+# Common phrases are not enough to identify a song on their own. A short or
+# generic title needs the artist name as confirmation; distinctive titles can
+# stand alone.
+_STOPWORDS = frozenset(
+    {
+        "a", "an", "and", "are", "as", "at", "be", "been", "but", "by", "do",
+        "for", "from", "get", "got", "had", "has", "have", "he", "her", "here",
+        "him", "his", "hot", "how", "i", "if", "in", "is", "it", "its", "just",
+        "like", "love", "me", "my", "no", "not", "now", "of", "on", "one",
+        "only", "or", "our", "out", "she", "so", "that", "the", "their", "them",
+        "then", "there", "these", "they", "this", "to", "too", "up", "us", "was",
+        "we", "were", "what", "when", "where", "who", "why", "will", "with",
+        "you", "your",
+    }
+)
+
+
+def distinctive_title(title: str) -> bool:
+    text = normalize(title)
+    words = text.split()
+    content = [word for word in words if len(word) >= 4 and word not in _STOPWORDS]
+    if len(text) >= 10 and any(len(word) >= 5 for word in content):
+        return True
+    return len(content) >= 2 and len(text) >= 12
+
 
 @dataclass(frozen=True)
 class SongCandidate:
@@ -68,6 +93,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=float,
         default=DEFAULT_MIN_SCORE,
         help="Minimum fuzzy match score (default: 0.86)",
+    )
+    parser.add_argument(
+        "--download",
+        action="store_true",
+        help="Allow faster-whisper to download the model once (default: local cache only)",
     )
     parser.add_argument(
         "--dry-run",
@@ -282,25 +312,31 @@ def best_song(
     transcript: str,
     songs: list[SongCandidate],
     min_score: float,
-) -> SongCandidate | None:
-    best: SongCandidate | None = None
-    best_score = 0.0
-    second_score = 0.0
-    for song in songs:
-        for candidate in (song.title, song.artist):
-            score = score_text(transcript, candidate)
-            if score > best_score:
-                second_score = best_score
-                best_score = score
-                best = song
-            elif score > second_score:
-                second_score = score
+) -> tuple[SongCandidate | None, float]:
+    accepted: list[tuple[float, SongCandidate]] = []
+    best_rejected = 0.0
 
-    if best is None or best_score < min_score:
-        return None
+    for song in songs:
+        title_score = score_text(transcript, song.title)
+        artist_score = score_text(transcript, song.artist) if song.artist else 0.0
+        best_rejected = max(best_rejected, title_score, artist_score)
+
+        artist_confirms = artist_score >= min_score and title_score >= 0.45
+        title_stands_alone = title_score >= min_score and distinctive_title(song.title)
+        if artist_confirms or title_stands_alone:
+            accepted.append((max(title_score, artist_score), song))
+
+    if not accepted:
+        return None, best_rejected
+
+    accepted.sort(key=lambda item: item[0], reverse=True)
+    best_score, best = accepted[0]
+    second_score = accepted[1][0] if len(accepted) > 1 else 0.0
+    if best_score < min_score:
+        return None, best_score
     if best_score < 0.99 and best_score - second_score < 0.04:
-        return None
-    return best
+        return None, best_score
+    return best, best_score
 
 
 def resolve_device(requested: str) -> tuple[str, str]:
@@ -374,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
         args.model,
         device=device,
         compute_type=compute_type,
-        local_files_only=True,
+        local_files_only=not args.download,
     )
     transcript_cache: dict[Path, str] = {}
 
@@ -403,7 +439,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"warning: failed to transcribe {wav.name}: {exc}", file=sys.stderr)
                 continue
 
-            song = best_song(text, songs, args.min_score)
+            song, score = best_song(text, songs, args.min_score)
             if song is None:
                 continue
 
@@ -412,7 +448,7 @@ def main(argv: list[str] | None = None) -> int:
             if row.get("forSong") != song.title:
                 changes += 1
                 if args.dry_run:
-                    print(f"would tag {wav.name} -> {song.title}")
+                    print(f"would tag {wav.name} -> {song.title} (score {score:.3f})")
                 row["forSong"] = song.title
 
         name = str(station.get("name") or station.get("key") or "station")

@@ -128,10 +128,43 @@ public static class RadioMixPlanner
             if (song.Markers is null && markerProvider is not null)
                 song = song with { Markers = markerProvider(song) };
 
+            songsSinceHost++;
+            songsSinceIdent++;
+            songsSinceAd++;
+            songsSinceNews++;
+
+            RadioSimClip? host = null;
+            bool scheduleHost = hostPool.Count > 0 && options.HostEveryNSongs > 0
+                && songsSinceHost >= options.HostEveryNSongs;
+            if (scheduleHost)
+            {
+                host = PickHostForSong(hostPool, song, random, history);
+                songsSinceHost = 0;
+            }
+
+            bool hasMarkerWindow = host is not null && HasMarkerWindow(song);
             double songStart = cursor;
             double crossfade = Math.Min(options.CrossfadeSeconds, song.DurationSeconds / 4.0);
-            if (!firstSong && !separatorSinceSong)
+
+            if (host is not null && !hasMarkerWindow)
+            {
+                double hostStart = cursor;
+                double hostEnd = hostStart + host.DurationSeconds;
+                double hostFade = Math.Min(options.DuckFadeSeconds, host.DurationSeconds / 4.0);
+                events.Add(new RadioBroadcastEvent(
+                    hostStart,
+                    hostEnd,
+                    host,
+                    hostFade,
+                    hostFade,
+                    DucksMusic: true));
+                double leadInOverlap = Math.Min(1.2, Math.Min(host.DurationSeconds * 0.35, song.DurationSeconds * 0.25));
+                songStart = Math.Max(hostStart, hostEnd - leadInOverlap);
+            }
+            else if (!firstSong && !separatorSinceSong)
+            {
                 songStart = Math.Max(0, cursor - crossfade);
+            }
 
             double songEnd = songStart + song.DurationSeconds;
             events.Add(new RadioBroadcastEvent(
@@ -145,30 +178,19 @@ public static class RadioMixPlanner
             firstSong = false;
             separatorSinceSong = false;
 
-            songsSinceHost++;
-            songsSinceIdent++;
-            songsSinceAd++;
-            songsSinceNews++;
-
-            if (hostPool.Count > 0 && options.HostEveryNSongs > 0
-                && songsSinceHost >= options.HostEveryNSongs)
+            if (host is not null && hasMarkerWindow)
             {
-                var host = PickHostForSong(hostPool, song, random, history);
-                if (host is not null)
-                {
-                    double hostStart = FindHostStart(song, songStart, host, options);
-                    double hostEnd = hostStart + host.DurationSeconds;
-                    double fade = Math.Min(options.DuckFadeSeconds, host.DurationSeconds / 4.0);
-                    events.Add(new RadioBroadcastEvent(
-                        hostStart,
-                        hostEnd,
-                        host,
-                        fade,
-                        fade,
-                        DucksMusic: true));
-                    cursor = Math.Max(cursor, hostEnd);
-                }
-                songsSinceHost = 0;
+                double hostStart = FindHostStart(song, songStart, host, options);
+                double hostEnd = hostStart + host.DurationSeconds;
+                double fade = Math.Min(options.DuckFadeSeconds, host.DurationSeconds / 4.0);
+                events.Add(new RadioBroadcastEvent(
+                    hostStart,
+                    hostEnd,
+                    host,
+                    fade,
+                    fade,
+                    DucksMusic: true));
+                cursor = Math.Max(cursor, hostEnd);
             }
 
             if (identPool.Count > 0 && options.IdentEveryNSongs > 0
@@ -246,6 +268,11 @@ public static class RadioMixPlanner
         events.Add(new RadioBroadcastEvent(start, end, clip, fade, fade, DucksMusic: false));
         cursor = Math.Max(cursor, end);
     }
+
+    private static bool HasMarkerWindow(RadioSimClip song) =>
+        song.Markers is { SampleRate: > 0 } m
+        && (MarkerWindow(m, 0, "INTRO_START", "INTRO_END") is not null
+            || MarkerWindow(m, 0, "OUTRO_START", "OUTRO_END") is not null);
 
     private static double FindHostStart(
         RadioSimClip song,

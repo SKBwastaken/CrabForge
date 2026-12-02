@@ -251,6 +251,8 @@ public class RadioSimulatorTests
 
         var hostEvent = Assert.Single(plan.Events, e => e.Clip.Kind == RadioSimClipKind.Host);
         Assert.Equal("h-specific", hostEvent.Clip.Id);
+        var songEvent = Assert.Single(plan.Events, e => e.Clip.Kind == RadioSimClipKind.Song);
+        Assert.True(hostEvent.StartSeconds < songEvent.StartSeconds);
     }
 
     [Fact]
@@ -299,7 +301,7 @@ public class RadioSimulatorTests
         {
             var containingSong = plan.Events.FirstOrDefault(e =>
                 e.Clip.Kind == RadioSimClipKind.Song
-                && host.StartSeconds >= e.StartSeconds
+                && host.EndSeconds > e.StartSeconds
                 && host.StartSeconds < e.EndSeconds);
             Assert.NotNull(containingSong);
             Assert.Equal(matchingSong.Id, containingSong!.Clip.Id);

@@ -14,8 +14,18 @@ public static class ChangelogStore
     public static IReadOnlyList<ChangelogRelease> Releases { get; } =
     [
         new(
-            "v0.11.1",
+            "v0.11.2",
             "Current Release",
+            "Gapless Live Radio Playback, Host Lead-In Intros & Radio Catalog Import",
+            [
+                "Fixed mid-song audio cutoffs in Live Radio Mode by aligning live playback windows to song boundaries and pre-buffering the next segment in the background.",
+                "Improved Live Radio intros: stations with host lines now play a Host lead-in before fading into the song, and Skip jumps to the start of the next song's host intro.",
+                "Added an Import Radio Catalog... button in Radio Settings & Export to import a local radio_catalog.json with instant hot-reload (no restart required), plus support for custom catalog stations.",
+                "Hardened tools/match_radio_hosts.py against short generic-phrase false positives.",
+            ]),
+        new(
+            "v0.11.1",
+            "Previous Release",
             "Native Linux x64 Support & Song-Specific Radio Host Matching",
             [
                 "Added native Linux x64 GUI & CLI support (PR #1 by Eazykiller): PulseAudio/PipeWire audio output (PulseAudioOut), Wine Bink 2 video lookup, case-insensitive archive scanning, Linux shell updater, install/publish scripts, and automated CrabForge-gui-linux-x64.zip GitHub releases.",

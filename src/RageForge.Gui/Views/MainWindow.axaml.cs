@@ -532,6 +532,7 @@ public partial class MainWindow : Window
         };
         RadioExportStationButton.Click += async (_, _) => await ExportRadioStationWavsAsync();
         RadioExportMixButton.Click += async (_, _) => await ExportSimulationMixAsync();
+        RadioImportCatalogButton.Click += async (_, _) => await ImportRadioCatalogAsync();
         RadioStationList.DoubleTapped += (_, _) =>
         {
             if (Vm is { } vm && vm.Radio.CanRenameSelectedBank)
@@ -2022,6 +2023,33 @@ public partial class MainWindow : Window
         });
         if (file?.TryGetLocalPath() is { } path)
             await radio.ExportSimulationMixAsync(path);
+    }
+
+    private async Task ImportRadioCatalogAsync()
+    {
+        if (Vm is not { } vm) return;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import Radio Catalog (radio_catalog.json)",
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("JSON Radio Catalog") { Patterns = ["*.json"] }],
+        });
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
+
+        try
+        {
+            var imported = RadioCatalogStore.ImportFromFile(path);
+            if (imported is null)
+            {
+                vm.Status = "Selected file is not a valid radio catalog JSON.";
+                return;
+            }
+            vm.Radio.ReloadCatalog(imported);
+        }
+        catch (Exception ex)
+        {
+            vm.Status = $"Could not import radio catalog: {ex.Message}";
+        }
     }
 
     private async Task ExportAudioPreviewWavAsync()
