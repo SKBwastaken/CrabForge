@@ -39,7 +39,11 @@ public sealed class FavoritesStore
 
     public event Action? Changed;
 
-    public FavoritesStore() => Load();
+    public FavoritesStore()
+    {
+        Load();
+        TagPackOverlayStore.Shared.Changed += () => Changed?.Invoke();
+    }
 
     public static string KeyOf(IndexEntry e) => $"{e.Archive}@0x{e.Offset:x}";
 
@@ -104,7 +108,9 @@ public sealed class FavoritesStore
     public string? GetNote(string? key)
     {
         if (string.IsNullOrEmpty(key)) return null;
-        lock (_gate) return _notes.GetValueOrDefault(key);
+        string? local;
+        lock (_gate) local = _notes.GetValueOrDefault(key);
+        return local ?? TagPackOverlayStore.Shared.GetNote(key);
     }
 
     public void SetNote(string? key, string? note)
@@ -125,7 +131,9 @@ public sealed class FavoritesStore
     public string? GetLabel(string? key)
     {
         if (string.IsNullOrEmpty(key)) return null;
-        lock (_gate) return _labels.GetValueOrDefault(key);
+        string? local;
+        lock (_gate) local = _labels.GetValueOrDefault(key);
+        return local ?? TagPackOverlayStore.Shared.GetLabel(key);
     }
 
     public int NextNumberForBase(string baseName, IReadOnlySet<string>? excludeKeys = null)
@@ -225,7 +233,9 @@ public sealed class FavoritesStore
     public string? GetColor(string? key)
     {
         if (string.IsNullOrEmpty(key)) return null;
-        lock (_gate) return _colors.GetValueOrDefault(key);
+        string? local;
+        lock (_gate) local = _colors.GetValueOrDefault(key);
+        return local ?? TagPackOverlayStore.Shared.GetColor(key);
     }
 
     public Dictionary<string, string> GetAllLabelsSnapshot()

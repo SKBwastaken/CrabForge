@@ -3,8 +3,16 @@
 using System.IO;
 using System.Text.Json;
 using RageForge.Core.Index;
+using RageForge.Core.Video;
 
 namespace RageForge.Gui.Models;
+
+public sealed record TagPackTranscript(
+    string DetectedLanguage,
+    string Transcript,
+    string? TranscriptEnglish = null,
+    List<string>? Keywords = null,
+    double DurationSeconds = 0);
 
 public sealed record TagPack(
     int FormatVersion,
@@ -12,7 +20,8 @@ public sealed record TagPack(
     Dictionary<string, string>? Labels,
     Dictionary<string, string>? Colors,
     Dictionary<string, string>? Notes,
-    List<TagPreset>? Presets);
+    List<TagPreset>? Presets,
+    Dictionary<string, TagPackTranscript>? Transcripts = null);
 
 public static class TagPackService
 {
@@ -61,6 +70,41 @@ public static class TagPackService
     public static TagPack? LoadFromFile(string path)
     {
         var json = File.ReadAllText(path);
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (root.ValueKind == JsonValueKind.Object
+            && root.TryGetProperty("videos", out var videosEl)
+            && videosEl.ValueKind == JsonValueKind.Array)
+        {
+            using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+            var parsed = VideoTranscriptStore.TryParse(ms);
+            if (parsed is null || parsed.Count == 0)
+                return null;
+
+            var transcripts = new Dictionary<string, TagPackTranscript>(StringComparer.Ordinal);
+            foreach (var row in videosEl.EnumerateArray())
+            {
+                if (row.ValueKind != JsonValueKind.Object) continue;
+                string vid = row.TryGetProperty("video_id", out var vidEl) && vidEl.ValueKind == JsonValueKind.String
+                    ? vidEl.GetString()?.Trim() ?? string.Empty : string.Empty;
+                if (!VideoTranscriptStore.TryExtractOffset(vid, out ulong off)) continue;
+                var entry = parsed.TryGetByOffset(off);
+                if (entry is null || !entry.HasSpeech || string.IsNullOrWhiteSpace(entry.PrimaryEnglishText))
+                    continue;
+                transcripts[$"0x{off:x}"] = new TagPackTranscript(
+                    entry.DetectedLanguage,
+                    entry.Transcript,
+                    entry.HasEnglishTranslation ? entry.TranscriptEnglish : null,
+                    entry.Keywords.Count > 0 ? [.. entry.Keywords] : null,
+                    entry.DurationSeconds);
+            }
+
+            string name = Path.GetFileNameWithoutExtension(path).Trim();
+            if (name.Equals("video_transcripts", StringComparison.OrdinalIgnoreCase))
+                name = "Video Transcripts";
+            return new TagPack(CurrentFormatVersion, name, null, null, null, null, transcripts);
+        }
+
         return JsonSerializer.Deserialize<TagPack>(json);
     }
 
@@ -253,6 +297,328 @@ public sealed class TagVisibilitySettings
                 DisabledCategories = _disabledCategories.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList(),
             };
             File.WriteAllText(SettingsPath, JsonSerializer.Serialize(state, JsonOpts));
+        }
+        catch { }
+    }
+}
+
+public sealed record InstalledTagPackInfo(
+    string Id,
+    string Name,
+    string FileName,
+    bool Enabled,
+    int LabelCount,
+    int ColorCount,
+    int NoteCount,
+    int TranscriptCount = 0);
+
+public sealed class TagPackOverlayStore
+{
+    private static readonly string PacksDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "RageForge",
+        "tagpacks");
+
+    private static readonly string ManifestPath = Path.Combine(PacksDir, "manifest.json");
+    private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
+
+    public static TagPackOverlayStore Shared { get; } = new();
+
+    private sealed class LoadedPack
+    {
+        public required InstalledTagPackInfo Info { get; set; }
+        public required Dictionary<string, string> Labels { get; init; }
+        public required Dictionary<string, string> Colors { get; init; }
+        public required Dictionary<string, string> Notes { get; init; }
+        public required Dictionary<ulong, VideoTranscriptEntry> TranscriptsByOffset { get; init; }
+    }
+
+    private readonly Lock _gate = new();
+    private readonly List<LoadedPack> _packs = [];
+
+    public event Action? Changed;
+
+    private TagPackOverlayStore() => Load();
+
+    public IReadOnlyList<InstalledTagPackInfo> Packs
+    {
+        get { lock (_gate) return _packs.Select(p => p.Info).ToList(); }
+    }
+
+    public string? GetLabel(string? key)
+    {
+        if (string.IsNullOrEmpty(key)) return null;
+        lock (_gate)
+        {
+            for (int i = _packs.Count - 1; i >= 0; i--)
+            {
+                if (_packs[i].Info.Enabled && _packs[i].Labels.TryGetValue(key, out var val))
+                    return val;
+            }
+            return null;
+        }
+    }
+
+    public string? GetColor(string? key)
+    {
+        if (string.IsNullOrEmpty(key)) return null;
+        lock (_gate)
+        {
+            for (int i = _packs.Count - 1; i >= 0; i--)
+            {
+                if (_packs[i].Info.Enabled && _packs[i].Colors.TryGetValue(key, out var val))
+                    return val;
+            }
+            return null;
+        }
+    }
+
+    public string? GetNote(string? key)
+    {
+        if (string.IsNullOrEmpty(key)) return null;
+        lock (_gate)
+        {
+            for (int i = _packs.Count - 1; i >= 0; i--)
+            {
+                if (_packs[i].Info.Enabled && _packs[i].Notes.TryGetValue(key, out var val))
+                    return val;
+            }
+            return null;
+        }
+    }
+
+    public VideoTranscriptEntry? GetTranscript(ulong offset)
+    {
+        if (offset == 0) return null;
+        lock (_gate)
+        {
+            for (int i = _packs.Count - 1; i >= 0; i--)
+            {
+                if (_packs[i].Info.Enabled && _packs[i].TranscriptsByOffset.TryGetValue(offset, out var val))
+                    return val;
+            }
+            return null;
+        }
+    }
+
+    public bool HasAnyTranscriptPack
+    {
+        get
+        {
+            lock (_gate) return _packs.Any(p => p.TranscriptsByOffset.Count > 0);
+        }
+    }
+
+    public InstalledTagPackInfo InstallPack(
+        TagPack source,
+        string fallbackName,
+        bool importLabels,
+        bool importColors,
+        bool importNotes,
+        bool importTranscripts = true)
+    {
+        static Dictionary<string, string> Clean(Dictionary<string, string>? map)
+        {
+            var dict = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (map is null) return dict;
+            foreach (var (k, v) in map)
+            {
+                if (!string.IsNullOrWhiteSpace(k) && !string.IsNullOrWhiteSpace(v) && !Path.IsPathRooted(k))
+                    dict[k.Trim()] = v.Trim();
+            }
+            return dict;
+        }
+
+        string name = !string.IsNullOrWhiteSpace(source.Name)
+            ? source.Name.Trim()
+            : Path.GetFileNameWithoutExtension(fallbackName).Trim();
+        if (name.Length == 0) name = "Tag Pack";
+
+        var labels = importLabels ? Clean(source.Labels) : new Dictionary<string, string>(StringComparer.Ordinal);
+        var colors = importColors ? Clean(source.Colors) : new Dictionary<string, string>(StringComparer.Ordinal);
+        var notes = importNotes ? Clean(source.Notes) : new Dictionary<string, string>(StringComparer.Ordinal);
+        var rawTranscripts = new Dictionary<string, TagPackTranscript>(StringComparer.Ordinal);
+        if (importTranscripts && source.Transcripts is { Count: > 0 })
+        {
+            foreach (var (k, v) in source.Transcripts)
+            {
+                if (!string.IsNullOrWhiteSpace(k) && v is not null
+                    && (!string.IsNullOrWhiteSpace(v.Transcript) || !string.IsNullOrWhiteSpace(v.TranscriptEnglish)))
+                {
+                    rawTranscripts[k.Trim()] = v;
+                }
+            }
+        }
+        var transcriptsByOffset = IndexTranscripts(rawTranscripts);
+
+        InstalledTagPackInfo info;
+        lock (_gate)
+        {
+            var existing = _packs.FirstOrDefault(p => p.Info.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            string id = existing?.Info.Id ?? Guid.NewGuid().ToString("N")[..10];
+            string fileName = $"{id}.json";
+            info = new InstalledTagPackInfo(id, name, fileName, Enabled: true, labels.Count, colors.Count, notes.Count, transcriptsByOffset.Count);
+
+            var filteredPack = new TagPack(
+                TagPackService.CurrentFormatVersion,
+                name,
+                labels.Count > 0 ? labels : null,
+                colors.Count > 0 ? colors : null,
+                notes.Count > 0 ? notes : null,
+                null,
+                rawTranscripts.Count > 0 ? rawTranscripts : null);
+
+            Directory.CreateDirectory(PacksDir);
+            TagPackService.SaveToFile(Path.Combine(PacksDir, fileName), filteredPack);
+
+            if (existing is not null)
+                _packs.Remove(existing);
+
+            _packs.Add(new LoadedPack
+            {
+                Info = info,
+                Labels = labels,
+                Colors = colors,
+                Notes = notes,
+                TranscriptsByOffset = transcriptsByOffset,
+            });
+
+            SaveManifestLocked();
+        }
+
+        Changed?.Invoke();
+        return info;
+    }
+
+    private static Dictionary<ulong, VideoTranscriptEntry> IndexTranscripts(Dictionary<string, TagPackTranscript>? raw)
+    {
+        var map = new Dictionary<ulong, VideoTranscriptEntry>();
+        if (raw is null || raw.Count == 0) return map;
+        foreach (var (k, t) in raw)
+        {
+            if (t is null || !VideoTranscriptStore.TryExtractOffset(k, out ulong off)) continue;
+            string orig = t.Transcript?.Trim() ?? string.Empty;
+            string en = t.TranscriptEnglish?.Trim() ?? string.Empty;
+            if (orig.Length == 0 && en.Length == 0) continue;
+            map[off] = new VideoTranscriptEntry(
+                k,
+                off,
+                string.IsNullOrWhiteSpace(t.DetectedLanguage) ? "en" : t.DetectedLanguage.Trim(),
+                HasAudio: true,
+                HasSpeech: true,
+                t.DurationSeconds,
+                orig.Length > 0 ? orig : en,
+                en,
+                t.Keywords ?? []);
+        }
+        return map;
+    }
+
+    public void SetPackEnabled(string id, bool enabled)
+    {
+        bool changed = false;
+        lock (_gate)
+        {
+            var pack = _packs.FirstOrDefault(p => p.Info.Id.Equals(id, StringComparison.Ordinal));
+            if (pack is not null && pack.Info.Enabled != enabled)
+            {
+                pack.Info = pack.Info with { Enabled = enabled };
+                SaveManifestLocked();
+                changed = true;
+            }
+        }
+        if (changed) Changed?.Invoke();
+    }
+
+    public void SetAllPacksEnabled(bool enabled)
+    {
+        bool changed = false;
+        lock (_gate)
+        {
+            foreach (var pack in _packs)
+            {
+                if (pack.Info.Enabled != enabled)
+                {
+                    pack.Info = pack.Info with { Enabled = enabled };
+                    changed = true;
+                }
+            }
+            if (changed) SaveManifestLocked();
+        }
+        if (changed) Changed?.Invoke();
+    }
+
+    public bool RemovePack(string id)
+    {
+        bool removed = false;
+        lock (_gate)
+        {
+            var pack = _packs.FirstOrDefault(p => p.Info.Id.Equals(id, StringComparison.Ordinal));
+            if (pack is not null)
+            {
+                _packs.Remove(pack);
+                try
+                {
+                    var file = Path.Combine(PacksDir, pack.Info.FileName);
+                    if (File.Exists(file)) File.Delete(file);
+                }
+                catch { }
+                SaveManifestLocked();
+                removed = true;
+            }
+        }
+        if (removed) Changed?.Invoke();
+        return removed;
+    }
+
+    private void Load()
+    {
+        try
+        {
+            if (!File.Exists(ManifestPath)) return;
+            var infos = JsonSerializer.Deserialize<List<InstalledTagPackInfo>>(File.ReadAllText(ManifestPath));
+            if (infos is null) return;
+
+            lock (_gate)
+            {
+                _packs.Clear();
+                foreach (var info in infos)
+                {
+                    var path = Path.Combine(PacksDir, info.FileName);
+                    if (!File.Exists(path)) continue;
+                    var pack = TagPackService.LoadFromFile(path);
+                    if (pack is null) continue;
+                    var labels = pack.Labels is not null
+                        ? new Dictionary<string, string>(pack.Labels, StringComparer.Ordinal)
+                        : new Dictionary<string, string>(StringComparer.Ordinal);
+                    var colors = pack.Colors is not null
+                        ? new Dictionary<string, string>(pack.Colors, StringComparer.Ordinal)
+                        : new Dictionary<string, string>(StringComparer.Ordinal);
+                    var notes = pack.Notes is not null
+                        ? new Dictionary<string, string>(pack.Notes, StringComparer.Ordinal)
+                        : new Dictionary<string, string>(StringComparer.Ordinal);
+                    var transcripts = IndexTranscripts(pack.Transcripts);
+                    _packs.Add(new LoadedPack
+                    {
+                        Info = info with { LabelCount = labels.Count, ColorCount = colors.Count, NoteCount = notes.Count, TranscriptCount = transcripts.Count },
+                        Labels = labels,
+                        Colors = colors,
+                        Notes = notes,
+                        TranscriptsByOffset = transcripts,
+                    });
+                }
+            }
+        }
+        catch { }
+    }
+
+    private void SaveManifestLocked()
+    {
+        try
+        {
+            Directory.CreateDirectory(PacksDir);
+            var infos = _packs.Select(p => p.Info).ToList();
+            File.WriteAllText(ManifestPath, JsonSerializer.Serialize(infos, JsonOpts));
         }
         catch { }
     }

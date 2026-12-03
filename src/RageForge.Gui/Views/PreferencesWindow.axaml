@@ -1,0 +1,417 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:RageForge.Gui.Views"
+        xmlns:c="using:RageForge.Gui.Controls"
+        x:Class="RageForge.Gui.Views.PreferencesWindow"
+        Icon="/Assets/rageforge.ico"
+        Width="840" Height="620" MinWidth="680" MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        Title="Preferences">
+
+    <Window.Styles>
+        <Style Selector="RadioButton.pref-nav">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="NavBg" Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="RadioButton.pref-nav:pointerover /template/ Border#NavBg">
+            <Setter Property="Background" Value="{DynamicResource RfCard}" />
+        </Style>
+        <Style Selector="RadioButton.pref-nav:checked /template/ Border#NavBg">
+            <Setter Property="Background" Value="{DynamicResource RfAccent}" />
+        </Style>
+        <Style Selector="RadioButton.pref-nav:checked">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Background="{DynamicResource RfSurface}">
+        <!-- Bottom footer -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource RfChrome}"
+                BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,1,0,0" Padding="16,10">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Name="CloseButton" Classes="accent dialog" Content="Close" IsCancel="True" />
+                <TextBlock Name="StatusText" FontSize="11.5" Foreground="{DynamicResource RfSubtle}"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,14,0" />
+            </DockPanel>
+        </Border>
+
+        <!-- Main split: Left Sidebar + Right Content -->
+        <Grid ColumnDefinitions="205,*">
+            <!-- Left Navigation Sidebar -->
+            <Border Grid.Column="0" Background="{DynamicResource RfChrome}"
+                    BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,1,0" Padding="10,14">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="PREFERENCES" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.2"
+                               Foreground="{DynamicResource RfSubtle}" Margin="10,0,0,8" />
+
+                    <RadioButton Name="NavAppearance" Classes="pref-nav" GroupName="PrefNav" Content="Appearance" IsChecked="True" />
+                    <RadioButton Name="NavTagPacks" Classes="pref-nav" GroupName="PrefNav" Content="Tag Packs &amp; Labels" />
+                    <RadioButton Name="NavKeybindings" Classes="pref-nav" GroupName="PrefNav" Content="Keybindings" />
+                    <RadioButton Name="NavPresets" Classes="pref-nav" GroupName="PrefNav" Content="Presets" />
+                    <RadioButton Name="NavTools" Classes="pref-nav" GroupName="PrefNav" Content="Tools &amp; Decoders" />
+                    <RadioButton Name="NavAbout" Classes="pref-nav" GroupName="PrefNav" Content="Updates &amp; About" />
+                </StackPanel>
+            </Border>
+
+            <!-- Right Content Area -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Padding="22,18">
+                <Panel>
+                    <!-- 1. APPEARANCE -->
+                    <StackPanel Name="PageAppearance" Spacing="14" IsVisible="True">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Appearance" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="Customize theme, accent colors, hover previews, and list layout."
+                                       FontSize="12" Foreground="{DynamicResource RfSubtle}" />
+                        </StackPanel>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Theme &amp; Layout" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource RfSubtle}" />
+                                <CheckBox Name="ChkDarkTheme" Content="Dark Theme" FontSize="13" />
+                                <CheckBox Name="ChkAutoFitColumns" Content="Auto-fit explorer columns to window width" FontSize="13" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBlock Grid.Column="0" Text="Accent Color" FontWeight="SemiBold" FontSize="12.5"
+                                               Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Name="ResetAccentButton" Classes="compact" Height="22" Padding="8,0"
+                                            FontSize="11" Content="Reset" />
+                                </Grid>
+                                <WrapPanel Name="AccentSwatchesWrap" Orientation="Horizontal" />
+                                <Border Name="CustomAccentPickerPanel" IsVisible="False"
+                                        Background="{DynamicResource RfBg}" BorderBrush="{DynamicResource RfBorder}"
+                                        BorderThickness="1" CornerRadius="6" Padding="12,10">
+                                    <StackPanel Spacing="10">
+                                        <c:HsvColorPickerControl Name="AccentColorPicker" Height="162" />
+                                        <Grid ColumnDefinitions="Auto,120,Auto,*" ColumnSpacing="8">
+                                            <Border Grid.Column="0" Name="CustomAccentPreview" Width="26" Height="26" CornerRadius="5"
+                                                    BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" VerticalAlignment="Center" />
+                                            <TextBox Grid.Column="1" Name="CustomAccentHexBox" Height="28" FontFamily="{StaticResource RfMono}"
+                                                     PlaceholderText="#3B82F6" VerticalContentAlignment="Center" />
+                                            <Button Grid.Column="2" Name="ApplyCustomAccentButton" Classes="compact" Height="28" Padding="10,0" Content="Apply" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBlock Grid.Column="0" Text="Background Color" FontWeight="SemiBold" FontSize="12.5"
+                                               Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Name="ResetBgButton" Classes="compact" Height="22" Padding="8,0"
+                                            FontSize="11" Content="Reset" />
+                                </Grid>
+                                <WrapPanel Name="BackgroundSwatchesWrap" Orientation="Horizontal" />
+                                <Border Name="CustomBgPickerPanel" IsVisible="False"
+                                        Background="{DynamicResource RfBg}" BorderBrush="{DynamicResource RfBorder}"
+                                        BorderThickness="1" CornerRadius="6" Padding="12,10">
+                                    <StackPanel Spacing="10">
+                                        <c:HsvColorPickerControl Name="BackgroundColorPicker" Height="162" />
+                                        <Grid ColumnDefinitions="Auto,120,Auto,*" ColumnSpacing="8">
+                                            <Border Grid.Column="0" Name="CustomBgPreview" Width="26" Height="26" CornerRadius="5"
+                                                    BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" VerticalAlignment="Center" />
+                                            <TextBox Grid.Column="1" Name="CustomBgHexBox" Height="28" FontFamily="{StaticResource RfMono}"
+                                                     PlaceholderText="#18181A" VerticalContentAlignment="Center" />
+                                            <Button Grid.Column="2" Name="ApplyCustomBgButton" Classes="compact" Height="28" Padding="10,0" Content="Apply" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Hover Preview Size" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource RfSubtle}" />
+                                <WrapPanel Orientation="Horizontal">
+                                    <RadioButton Name="RbHover140" GroupName="HoverSize" Content="Small (140 px)" Margin="0,0,14,4" />
+                                    <RadioButton Name="RbHover200" GroupName="HoverSize" Content="Medium (200 px)" Margin="0,0,14,4" />
+                                    <RadioButton Name="RbHover280" GroupName="HoverSize" Content="Large (280 px)" Margin="0,0,14,4" />
+                                    <RadioButton Name="RbHover360" GroupName="HoverSize" Content="Extra Large (360 px)" Margin="0,0,14,4" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 2. TAG PACKS & LABELS -->
+                    <StackPanel Name="PageTagPacks" Spacing="14" IsVisible="False">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Tag Packs &amp; Labels" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="Import portable JSON tag packs or video transcript packs, toggle them on/off live, and control visibility."
+                                       FontSize="12" Foreground="{DynamicResource RfSubtle}" TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <WrapPanel Orientation="Horizontal">
+                            <Button Name="ImportPackButton" Classes="accent" Height="30" Padding="14,0" Margin="0,0,8,6"
+                                    Content="Import Pack / Transcripts..." />
+                            <Button Name="ExportPackButton" Classes="compact" Height="30" Padding="12,0" Margin="0,0,8,6"
+                                    Content="Export Tag Pack..." />
+                            <Button Name="EnableAllPacksButton" Classes="compact" Height="30" Padding="10,0" Margin="0,0,6,6"
+                                    Content="Enable All Packs" />
+                            <Button Name="DisableAllPacksButton" Classes="compact" Height="30" Padding="10,0" Margin="0,0,6,6"
+                                    Content="Disable All Packs" />
+                        </WrapPanel>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="8">
+                                <TextBlock Name="PacksHeaderText" Text="Installed Tag Packs"
+                                           FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource RfSubtle}" />
+                                <StackPanel Name="PacksListPanel" Spacing="6" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                    <TextBlock Grid.Column="0" Text="Visibility &amp; Categories" FontWeight="SemiBold" FontSize="12.5"
+                                               Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Name="EnableAllCatsButton" Classes="compact" Height="22" Padding="8,0"
+                                            FontSize="11" Content="All On" />
+                                    <Button Grid.Column="2" Name="DisableAllCatsButton" Classes="compact" Height="22" Padding="8,0"
+                                            FontSize="11" Content="All Off" />
+                                </Grid>
+
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <CheckBox Name="ChkShowNames" Content="Show Custom Names" FontSize="12.5" />
+                                    <CheckBox Name="ChkShowColors" Content="Show Color Tags" FontSize="12.5" />
+                                </StackPanel>
+
+                                <WrapPanel Name="CategoriesWrap" Orientation="Horizontal" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 3. KEYBINDINGS -->
+                    <StackPanel Name="PageKeybindings" Spacing="14" IsVisible="False">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Keybindings" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="Click any shortcut button, then press a key to rebind. Press Esc to cancel."
+                                       FontSize="12" Foreground="{DynamicResource RfSubtle}" />
+                        </StackPanel>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,150" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Previous file" VerticalAlignment="Center" />
+                                    <Button Grid.Row="0" Grid.Column="1" Name="BtnPrevFile" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Next file" VerticalAlignment="Center" />
+                                    <Button Grid.Row="1" Grid.Column="1" Name="BtnNextFile" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Previous track / texture" VerticalAlignment="Center" />
+                                    <Button Grid.Row="2" Grid.Column="1" Name="BtnPrevSub" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Next track / texture" VerticalAlignment="Center" />
+                                    <Button Grid.Row="3" Grid.Column="1" Name="BtnNextSub" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Play / Stop (Audio &amp; Video)" VerticalAlignment="Center" />
+                                    <Button Grid.Row="4" Grid.Column="1" Name="BtnPlayPause" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+
+                                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Mute / Unmute" VerticalAlignment="Center" />
+                                    <Button Grid.Row="5" Grid.Column="1" Name="BtnMute" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+
+                                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Random asset (active list)" VerticalAlignment="Center" />
+                                    <Button Grid.Row="6" Grid.Column="1" Name="BtnRandomAsset" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                </Grid>
+
+                                <Button Name="ResetKeybindingsButton" Classes="compact" Height="28" Padding="12,0"
+                                        HorizontalAlignment="Left" Content="Reset Defaults" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 4. PRESETS -->
+                    <StackPanel Name="PagePresets" Spacing="14" IsVisible="False">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Rename &amp; Color Presets" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="Create and edit reusable rename + color presets with optional keyboard shortcuts."
+                                       FontSize="12" Foreground="{DynamicResource RfSubtle}" />
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="210,*" ColumnSpacing="12" MinHeight="380">
+                            <DockPanel Grid.Column="0">
+                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+                                    <Button Name="PresetNewButton" Classes="compact" Height="28" Padding="10,0" Content="New" />
+                                    <Button Name="PresetDeleteButton" Classes="compact" Height="28" Padding="10,0" Content="Delete" />
+                                </StackPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="Saved Presets" FontWeight="SemiBold" FontSize="12"
+                                           Foreground="{DynamicResource RfSubtle}" Margin="0,0,0,6" />
+                                <ListBox Name="PresetList" Background="{DynamicResource RfCard}"
+                                         BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" CornerRadius="6">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="v:PresetListItem">
+                                            <DockPanel Margin="4,3">
+                                                <Border DockPanel.Dock="Left" Width="10" Height="10" CornerRadius="2"
+                                                        Background="{Binding ColorBrush}" IsVisible="{Binding HasColor}"
+                                                        VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <Border DockPanel.Dock="Right" Background="{DynamicResource RfChrome}"
+                                                        BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
+                                                        CornerRadius="3" Padding="5,1" Margin="6,0,0,0"
+                                                        IsVisible="{Binding HasKeybind}" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding KeybindText}" FontFamily="{StaticResource RfMono}" FontSize="10" />
+                                                </Border>
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+
+                            <Border Grid.Column="1" Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                    BorderThickness="1" CornerRadius="6" Padding="14,12">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="Preset Settings" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource RfSubtle}" />
+
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Preset Name" FontSize="12" Foreground="{DynamicResource RfSubtle}" />
+                                        <TextBox Name="PresetNameBox" PlaceholderText="e.g. Weapon Texture, Tested OK, Discard" />
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Rename To (optional)" FontSize="12" Foreground="{DynamicResource RfSubtle}" />
+                                        <TextBox Name="PresetRenameBox" PlaceholderText="Leave blank to keep names; multi-select appends (1), (2), ..." />
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Color Tag" FontSize="12" Foreground="{DynamicResource RfSubtle}" />
+                                        <ComboBox Name="PresetColorCombo" HorizontalAlignment="Stretch">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="v:PresetColorOption">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <Border Width="10" Height="10" CornerRadius="2"
+                                                                Background="{Binding Swatch}" IsVisible="{Binding HasSwatch}"
+                                                                VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Keybind (press in Explorer / Favorites)" FontSize="12" Foreground="{DynamicResource RfSubtle}" />
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <Button Grid.Column="0" Name="PresetKeybindButton" HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Center" Content="None (click to set)" />
+                                            <Button Grid.Column="1" Name="PresetClearKeyButton" Classes="compact" Content="Clear" Margin="6,0,0,0" />
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <TextBlock Name="PresetErrorText" Foreground="#FFEF4444" FontSize="12" IsVisible="False" TextWrapping="Wrap" />
+
+                                    <Button Name="PresetSaveButton" Classes="accent" Height="30" Padding="14,0"
+                                            HorizontalAlignment="Right" Content="Save Preset" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- 5. TOOLS & DECODERS -->
+                    <StackPanel Name="PageTools" Spacing="14" IsVisible="False">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Tools &amp; Decoders" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="Configure external decoders, hash dictionaries, and local caches."
+                                       FontSize="12" Foreground="{DynamicResource RfSubtle}" />
+                        </StackPanel>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Bink 2 Video Decoder (radvideo64.exe)" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource RfSubtle}" />
+                                <TextBlock Name="RadVideoPathText" FontFamily="{StaticResource RfMono}" FontSize="11.5" TextWrapping="Wrap" />
+                                <Button Name="SetupRadVideoButton" Classes="compact" Height="28" Padding="12,0"
+                                        HorizontalAlignment="Left" Content="Setup RAD Video Tools..." />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Hash Names Dictionary" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource RfSubtle}" />
+                                <TextBlock Text="Load a custom list of known asset names to resolve JOAAT hashes across archives."
+                                           FontSize="12" Foreground="{DynamicResource RfSubtle}" TextWrapping="Wrap" />
+                                <Button Name="LoadHashNamesButton" Classes="compact" Height="28" Padding="12,0"
+                                        HorizontalAlignment="Left" Content="Load Hash Names..." />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Thumbnail Cache" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource RfSubtle}" />
+                                <TextBlock Text="Remove cached texture/model preview thumbnails from disk to free space or regenerate them."
+                                           FontSize="12" Foreground="{DynamicResource RfSubtle}" TextWrapping="Wrap" />
+                                <Button Name="ClearThumbCacheButton" Classes="compact" Height="28" Padding="12,0"
+                                        HorizontalAlignment="Left" Content="Clear Thumbnail Cache" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 6. UPDATES & ABOUT -->
+                    <StackPanel Name="PageAbout" Spacing="14" IsVisible="False">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Updates &amp; About" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="CrabForge version information, release notes, and updates."
+                                       FontSize="12" Foreground="{DynamicResource RfSubtle}" />
+                        </StackPanel>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="10">
+                                <TextBlock Name="VersionText" FontSize="14" FontWeight="SemiBold" />
+                                <WrapPanel Orientation="Horizontal">
+                                    <Button Name="CheckUpdatesButton" Classes="accent" Height="30" Padding="14,0" Margin="0,0,8,6"
+                                            Content="Check for Updates" />
+                                    <Button Name="InstallUpdateButton" Classes="compact" Height="30" Padding="12,0" Margin="0,0,8,6"
+                                            Content="Install Update" IsVisible="False" />
+                                    <Button Name="OpenChangelogButton" Classes="compact" Height="30" Padding="12,0" Margin="0,0,8,6"
+                                            Content="View Changelog..." />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Community" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource RfSubtle}" />
+                                <TextBlock Text="Questions, tag packs, bug reports, and updates:"
+                                           FontSize="12" Foreground="{DynamicResource RfSubtle}" />
+                                <Button Name="JoinDiscordButton" Classes="compact" Height="30" Padding="14,0"
+                                        HorizontalAlignment="Left" Content="Join Discord (discord.gg/9R5S44kSKE)" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Panel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

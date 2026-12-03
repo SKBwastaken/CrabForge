@@ -259,7 +259,8 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
     private readonly Dictionary<string, double> _stationClockOffsets = new(StringComparer.OrdinalIgnoreCase);
     private double _simWindowStartSeconds;
     private double _simWindowEndSeconds;
-    private (double Start, double End, DecodedAudio Audio)? _simPreloadedNext;
+    private readonly List<(double Start, double End, DecodedAudio Audio)> _simPreloadedWindows = [];
+    private const int PreloadWindowTarget = 3;
     private const double MaxLiveWindowSeconds = 360.0;
     private string _simRoot = string.Empty;
     private int _loadedEntryCount = -1;
@@ -450,32 +451,273 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private string _songScanStatus = string.Empty;
     [ObservableProperty] private string _songInfo = "No songs loaded yet.";
 
-    [ObservableProperty] private bool _isRadioPlaying;
+    private RadioHostLinksData _hostLinks = RadioHostLinksData.TryLoadDefault();
+    private readonly List<string> _simDebugLines = [];
+
+    [ObservableProperty] private bool _alwaysStartWithIntro = true;
+    [ObservableProperty] private bool _showSimulationDebugLog;
+    [ObservableProperty] private bool _showTransitionSettings;
+    [ObservableProperty] private string _simulationDebugLogText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SongFadeText))]
+    private double _songFadeSeconds = 4.0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IntroOverlapText))]
+    private double _introOverlapSeconds = 3.8;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OutroOverlapText))]
+    private double _outroOverlapSeconds = 2.8;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DuckFadeText))]
+    private double _duckFadeSeconds = 0.65;
+
+    public string SongFadeText => $"{SongFadeSeconds:0.0}s";
+    public string IntroOverlapText => $"{IntroOverlapSeconds:0.0}s";
+    public string OutroOverlapText => $"{OutroOverlapSeconds:0.0}s";
+    public string DuckFadeText => $"{DuckFadeSeconds:0.00}s";
+
+    partial void OnSongFadeSecondsChanged(double value) => _stationPlanCache.Clear();
+    partial void OnIntroOverlapSecondsChanged(double value) => _stationPlanCache.Clear();
+    partial void OnOutroOverlapSecondsChanged(double value) => _stationPlanCache.Clear();
+    partial void OnDuckFadeSecondsChanged(double value) => _stationPlanCache.Clear();
+
+    [RelayCommand]
+    private void ResetTransitionSettings()
+    {
+        SongFadeSeconds = 4.0;
+        IntroOverlapSeconds = 3.8;
+        OutroOverlapSeconds = 2.8;
+        DuckFadeSeconds = 0.65;
+        _stationPlanCache.Clear();
+    }
+
+    partial void OnAlwaysStartWithIntroChanged(bool value)
+    {
+        _stationPlanCache.Clear();
+        if (IsSimulating && SelectedStation is { } st)
+        {
+            _stationClockOffsets.Remove(st.Key);
+            _ = StartSimulationAsync(isZap: false);
+        }
+    }
+
+    private void AppendSimDebug(string line)
+    {
+        string entry = $"[{DateTime.Now:HH:mm:ss}] {line}";
+        void Push()
+        {
+            _simDebugLines.Add(entry);
+            if (_simDebugLines.Count > 120)
+                _simDebugLines.RemoveRange(0, _simDebugLines.Count - 120);
+            SimulationDebugLogText = string.Join(Environment.NewLine, _simDebugLines);
+        }
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) Push();
+        else Avalonia.Threading.Dispatcher.UIThread.Post(Push);
+    }
+
+    [RelayCommand]
+    private void ClearSimulationDebugLog()
+    {
+        _simDebugLines.Clear();
+        SimulationDebugLogText = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task TestSongCorrelationAsync()
+    {
+        if (SelectedStation is not { } station)
+        {
+            SimulationStatusText = "Select a station first.";
+            return;
+        }
+        _hostLinks = RadioHostLinksData.TryLoadDefault();
+        var stationLinks = _hostLinks.ForStation(station.DisplayName);
+        if (stationLinks.Count == 0)
+            stationLinks = _hostLinks.ForStation(station.Key);
+
+        string? preferredSong = null;
+        if (SelectedStationTrack is { IsChatter: false } sel
+            && stationLinks.Any(l => l.IsIntro && l.SongTitle.Equals(sel.Title, StringComparison.OrdinalIgnoreCase)))
+        {
+            preferredSong = sel.Title;
+        }
+        else if (stationLinks.Count > 0)
+        {
+            var outroSongs = new HashSet<string>(
+                stationLinks.Where(l => l.IsOutro).Select(l => l.SongTitle),
+                StringComparer.OrdinalIgnoreCase);
+            var introWithOutro = stationLinks.Where(l => l.IsIntro && outroSongs.Contains(l.SongTitle)).ToList();
+            var pool = introWithOutro.Count > 0 ? introWithOutro : stationLinks.Where(l => l.IsIntro).ToList();
+            if (pool.Count > 0)
+                preferredSong = pool[Random.Shared.Next(pool.Count)].SongTitle;
+        }
+
+        AlwaysStartWithIntro = true;
+        _stationPlanCache.Remove(station.Key);
+        _stationClockOffsets.Remove(station.Key);
+        AppendSimDebug($"Test Correlation requested on '{station.DisplayName}' (preferred song: {preferredSong ?? "auto-pick"})");
+        StopRadio();
+        await StartSimulationAsync(isZap: false, preferredFirstSong: preferredSong);
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRadioActive))]
+    private bool _isRadioPlaying;
+
+    public bool IsRadioActive => IsSimulating || IsRadioPlaying;
     [ObservableProperty] private bool _shuffleRadio;
     [ObservableProperty] private bool _includeAds;
     [ObservableProperty] private string _nowPlayingText = "Nothing playing";
     [ObservableProperty] private string _queuePositionText = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBrowseSubTab), nameof(ShowBrowseMiniBar))]
-    private bool _isLiveRadioSubTab = true;
+    [NotifyPropertyChangedFor(nameof(IsLiveRadioSubTab), nameof(IsBrowseSubTab), nameof(IsRuleGraphSubTab), nameof(ShowBrowseMiniBar))]
+    private int _radioSubTab;
+
+    public bool IsLiveRadioSubTab
+    {
+        get => RadioSubTab == 0;
+        set { if (value) RadioSubTab = 0; }
+    }
 
     public bool IsBrowseSubTab
     {
-        get => !IsLiveRadioSubTab;
-        set => IsLiveRadioSubTab = !value;
+        get => RadioSubTab == 1;
+        set { if (value) RadioSubTab = 1; }
+    }
+
+    public bool IsRuleGraphSubTab
+    {
+        get => RadioSubTab == 2;
+        set
+        {
+            if (value)
+            {
+                RadioSubTab = 2;
+                if (_ruleGraph.Stations.Count == 0 && !IsBuildingRuleGraph)
+                    _ = BuildRuleGraphCommand.ExecuteAsync(null);
+            }
+        }
     }
 
     public bool ShowBrowseMiniBar => IsBrowseSubTab && IsSimulating;
 
     [RelayCommand]
-    private void OpenLiveRadioSubTab() => IsLiveRadioSubTab = true;
+    private void OpenLiveRadioSubTab() => RadioSubTab = 0;
 
     [RelayCommand]
-    private void OpenBrowseSubTab() => IsLiveRadioSubTab = false;
+    private void OpenBrowseSubTab() => RadioSubTab = 1;
+
+    [RelayCommand]
+    private void OpenRuleGraphSubTab() => IsRuleGraphSubTab = true;
+
+    private RadioRuleGraph _ruleGraph = RadioRuleGraph.Empty;
+    private string _ruleGraphFullText = string.Empty;
+
+    [ObservableProperty] private bool _isBuildingRuleGraph;
+    [ObservableProperty] private string _ruleGraphFilter = string.Empty;
+    [ObservableProperty] private string _ruleGraphText = "Click 'Build / Refresh Graph' to inspect native radio pools, lists, and AWC bank links from the game archives.";
+    [ObservableProperty] private string _ruleGraphStats = string.Empty;
+    public bool CanExportRuleGraph => _ruleGraph.Stations.Count > 0 || _ruleGraph.UnassignedPools.Count > 0;
+
+    partial void OnRuleGraphFilterChanged(string value) => RefreshRuleGraphView();
+
+    public string ExportRuleGraphJson() => _ruleGraph.ToJson();
+
+    [RelayCommand]
+    private async Task BuildRuleGraphAsync()
+    {
+        var root = _gameRoot();
+        var index = _index();
+        if (string.IsNullOrEmpty(root) || index.Count == 0)
+        {
+            RuleGraphText = "Open a game folder and load its index first.";
+            return;
+        }
+        if (IsBuildingRuleGraph) return;
+        IsBuildingRuleGraph = true;
+        RuleGraphStats = "Scanning native radio configs...";
+        try
+        {
+            var stations = Stations.Select(s => new RadioStation(s.Key, s.DisplayName)).ToList();
+            var streamMap = new Dictionary<uint, (string Archive, ulong Offset)>();
+            foreach (var song in _allSongs)
+                streamMap.TryAdd(song.StreamId, (song.Archive, song.BankRow?.Entry?.Offset ?? 0));
+
+            var graph = await Task.Run(() =>
+            {
+                var binaryEntries = index
+                    .Where(e => e.Kind == ResourceKind.Bin && e.Size >= 16_384 && e.Size <= 32UL << 20)
+                    .OrderByDescending(e => e.Size)
+                    .ToList();
+
+                byte[]? gameConfig = null;
+                int bestSongs = 0;
+                byte[]? musicConfig = null;
+                int bestMusic = 0;
+                foreach (var entry in binaryEntries)
+                {
+                    try
+                    {
+                        var data = RageResource.ReadAll(Path.Combine(root, entry.Archive), entry.ToCarved());
+                        int sc = RadioMetadata.ParseSongNames(data).Count;
+                        if (sc > bestSongs) { bestSongs = sc; gameConfig = data; }
+                        int mc = RadioMetadata.ParseMusicRecords(data).Count;
+                        if (mc > bestMusic) { bestMusic = mc; musicConfig = data; }
+                        if (bestSongs >= 500 && bestMusic >= 500) break;
+                    }
+                    catch
+                    {
+                    }
+                }
+                return RadioRuleGraph.Build(
+                    gameConfig ?? ReadOnlySpan<byte>.Empty,
+                    musicConfig ?? ReadOnlySpan<byte>.Empty,
+                    stations,
+                    streamMap);
+            });
+
+            _ruleGraph = graph;
+            _ruleGraphFullText = graph.ToSummaryText();
+            OnPropertyChanged(nameof(CanExportRuleGraph));
+            RuleGraphStats = $"{graph.Stations.Count} stations · {graph.TotalSongNames:N0} songs · {graph.TotalMusicRecords:N0} music records · {graph.TotalLinkedStreams:N0} AWC-linked";
+            RefreshRuleGraphView();
+        }
+        catch (Exception ex)
+        {
+            RuleGraphStats = $"Failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBuildingRuleGraph = false;
+        }
+    }
+
+    private void RefreshRuleGraphView()
+    {
+        if (string.IsNullOrEmpty(_ruleGraphFullText)) return;
+        if (string.IsNullOrWhiteSpace(RuleGraphFilter))
+        {
+            RuleGraphText = _ruleGraphFullText;
+            return;
+        }
+        var needle = RuleGraphFilter.Trim();
+        var lines = _ruleGraphFullText.Split('\n');
+        var matched = new List<string>(256);
+        foreach (var line in lines)
+        {
+            if (line.Contains(needle, StringComparison.OrdinalIgnoreCase))
+                matched.Add(line.TrimEnd('\r'));
+        }
+        RuleGraphText = matched.Count > 0 ? string.Join(Environment.NewLine, matched) : $"(No lines matching \"{needle}\")";
+    }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SimulationButtonText), nameof(HasSimulationStatus), nameof(CanSimulateStation), nameof(CanExportSimulationMix), nameof(ShowBrowseMiniBar), nameof(LiveStageBadgeText), nameof(LiveStageStationTitle))]
+    [NotifyPropertyChangedFor(nameof(SimulationButtonText), nameof(HasSimulationStatus), nameof(CanSimulateStation), nameof(CanExportSimulationMix), nameof(ShowBrowseMiniBar), nameof(LiveStageBadgeText), nameof(LiveStageStationTitle), nameof(IsRadioActive))]
     private bool _isSimulating;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSimulationStatus), nameof(CanSimulateStation), nameof(CanExportSimulationMix))]
@@ -488,11 +730,12 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private string _simulationNextText = string.Empty;
     [ObservableProperty] private string _liveStageTrackTitle = "Ready to tune in";
     [ObservableProperty] private string _liveStageTrackSubtitle = "Select a station on the left and press Tune In";
+    [ObservableProperty] private string _liveStageUpNextTitle = "—";
     [ObservableProperty] private string _liveStageTimeText = "0:00 / 0:00";
     [ObservableProperty] private string _liveStageBadgeText = "STANDBY";
     [ObservableProperty] private double _simulationTrackProgress;
-    [ObservableProperty] private bool _tuningStaticEnabled = true;
-    [ObservableProperty] private bool _includeGlobalAds = true;
+    [ObservableProperty] private bool _tuningStaticEnabled = false;
+    [ObservableProperty] private bool _includeGlobalAds = false;
     [ObservableProperty] private string _exportMixLength = "15 min";
 
     public string LiveStageStationTitle =>
@@ -870,19 +1113,34 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
             return;
 
         double currentTimelinePos = _simWindowStartSeconds + (_simPlayer.PlaybackPositionSeconds ?? _simPlayer.Position.TotalSeconds);
+        var currentSong = plan.Events.FirstOrDefault(e =>
+            e.Clip.Kind == RadioSimClipKind.Song
+            && e.StartSeconds <= currentTimelinePos + 15.0
+            && e.EndSeconds > currentTimelinePos + 1.0);
+
+        // First click during a song (>11s remaining): jump to the last 10 seconds to hear the outro/stinger transition.
+        if (currentSong is not null && currentSong.EndSeconds - currentTimelinePos > 11.5)
+        {
+            double nearEnd = Math.Max(currentSong.StartSeconds, currentSong.EndSeconds - 10.0);
+            _stationClockOffsets[station.Key] = nearEnd - _radioWorldClock.Elapsed.TotalSeconds;
+            AppendSimDebug($"Skip -> last 10s of '{currentSong.Clip.Label}' (t={TimeSpan.FromSeconds(nearEnd):mm\\:ss})");
+            await StartSimulationAsync(isZap: false, keepCurrentClockOffset: true);
+            return;
+        }
+
+        // Second click (already in last 10s or in outro/stinger): jump directly to the next song (starting at its intro/stinger).
         var nextSong = plan.Events.FirstOrDefault(e => e.Clip.Kind == RadioSimClipKind.Song && e.StartSeconds > currentTimelinePos + 1.0)
             ?? plan.Events.FirstOrDefault(e => e.Clip.Kind == RadioSimClipKind.Song);
         if (nextSong is null) return;
 
-        var leadInHost = plan.Events.FirstOrDefault(e =>
-            e.Clip.Kind == RadioSimClipKind.Host
+        var leadIn = plan.Events.FirstOrDefault(e =>
+            (e.Clip.Kind == RadioSimClipKind.Host || e.Clip.Kind == RadioSimClipKind.Ident)
             && e.StartSeconds < nextSong.StartSeconds
             && e.EndSeconds >= nextSong.StartSeconds - 0.1);
-        double targetStart = leadInHost?.StartSeconds ?? nextSong.StartSeconds;
-
-        double currentClock = _radioWorldClock.Elapsed.TotalSeconds;
-        _stationClockOffsets[station.Key] = targetStart - currentClock;
-        await StartSimulationAsync(isZap: true);
+        double targetStart = leadIn?.StartSeconds ?? nextSong.StartSeconds;
+        _stationClockOffsets[station.Key] = targetStart - _radioWorldClock.Elapsed.TotalSeconds;
+        AppendSimDebug($"Skip -> next song '{nextSong.Clip.Label}' (t={TimeSpan.FromSeconds(targetStart):mm\\:ss})");
+        await StartSimulationAsync(isZap: false, keepCurrentClockOffset: true);
     }
 
     public void StopSimulation()
@@ -894,7 +1152,7 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         _simCts = null;
         _simSources = null;
         _simCurrentPlan = null;
-        _simPreloadedNext = null;
+        lock (_simPreloadedWindows) _simPreloadedWindows.Clear();
         _simTicker?.Stop();
         _simAdvanceQueued = false;
         IsSimulating = false;
@@ -910,6 +1168,7 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
             LiveStageTrackSubtitle = SelectedStation is { } st
                 ? $"Press Tune In to listen to {st.DisplayName}"
                 : "Select a station on the left and press Tune In";
+            LiveStageUpNextTitle = "—";
             LiveStageTimeText = "0:00 / 0:00";
             LiveStageBadgeText = "STANDBY";
             SimulationTrackProgress = 0;
@@ -992,7 +1251,7 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private async Task StartSimulationAsync(bool isZap = false)
+    private async Task StartSimulationAsync(bool isZap = false, string? preferredFirstSong = null, bool keepCurrentClockOffset = false)
     {
         if (SelectedStation is not { } station)
         {
@@ -1019,9 +1278,11 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         {
             if (!_stationPlanCache.TryGetValue(station.Key, out var cached))
             {
+                _hostLinks = RadioHostLinksData.TryLoadDefault();
                 var tracks = EnsureCatalogStationTracks(station);
                 var sources = BuildSimulationSources(tracks);
                 sources.GameRoot = _simRoot;
+                AppendHostLinksForStation(sources, station);
                 if (IncludeGlobalAds)
                     AppendGlobalAdsAndNews(sources);
                 if (sources.Songs.Count == 0)
@@ -1030,18 +1291,58 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
                     SimulationStatusText = $"No playable songs for {station.DisplayName}.";
                     return;
                 }
-                int stationSeed = _radioSessionSeed ^ (int)RageForge.Core.Hashing.Joaat.Hash(station.Key);
-                var plan = await Task.Run(() => BuildSimulationPlan(sources, 3600, stationSeed), cts.Token);
+                int stationSeed = Random.Shared.Next();
+                bool startWithIntro = AlwaysStartWithIntro;
+                double songFade = SongFadeSeconds;
+                double introOverlap = IntroOverlapSeconds;
+                double outroOverlap = OutroOverlapSeconds;
+                double duckFade = DuckFadeSeconds;
+                var plan = await Task.Run(() => BuildSimulationPlan(
+                    sources, 3600, stationSeed,
+                    alwaysStartWithIntro: startWithIntro,
+                    preferredFirstSong: preferredFirstSong,
+                    songFadeSeconds: songFade,
+                    introOverlapSeconds: introOverlap,
+                    outroOverlapSeconds: outroOverlap,
+                    duckFadeSeconds: duckFade), cts.Token);
                 cts.Token.ThrowIfCancellationRequested();
                 if (!IsSimulating || generation != _simGeneration) return;
                 cached = (plan, sources);
                 _stationPlanCache[station.Key] = cached;
+
+                AppendSimDebug($"Plan built for '{station.DisplayName}': {sources.Songs.Count} songs, {sources.Hosts.Count} hosts ({sources.Hosts.Count(h => h.ForSongPosition == "intro")} intros, {sources.Hosts.Count(h => h.ForSongPosition == "outro")} outros), {sources.Idents.Count} stingers, {sources.Ads.Count} ads, {sources.News.Count} news");
+                foreach (var ev in plan.Events.Take(6))
+                {
+                    string tag = ev.Clip.Kind == RadioSimClipKind.Host && !string.IsNullOrEmpty(ev.Clip.ForSongPosition)
+                        ? $"HOST-{ev.Clip.ForSongPosition.ToUpperInvariant()}"
+                        : ev.Clip.Kind.ToString().ToUpperInvariant();
+                    string badge = string.Empty;
+                    if (ev.Clip.Kind == RadioSimClipKind.Song)
+                    {
+                        bool hasIn = sources.Hosts.Any(h =>
+                            !string.Equals(h.ForSongPosition, "outro", StringComparison.OrdinalIgnoreCase)
+                            && !string.IsNullOrWhiteSpace(h.ForSong)
+                            && h.ForSong.Equals(ev.Clip.Label, StringComparison.OrdinalIgnoreCase));
+                        bool hasOut = sources.Hosts.Any(h =>
+                            string.Equals(h.ForSongPosition, "outro", StringComparison.OrdinalIgnoreCase)
+                            && !string.IsNullOrWhiteSpace(h.ForSong)
+                            && h.ForSong.Equals(ev.Clip.Label, StringComparison.OrdinalIgnoreCase));
+                        badge = (hasIn, hasOut) switch
+                        {
+                            (true, true) => "  [Intro + Outro]",
+                            (true, false) => "  [Intro only]",
+                            (false, true) => "  [Outro only]",
+                            _ => "  [No Intro/Outro]",
+                        };
+                    }
+                    AppendSimDebug($"  [{TimeSpan.FromSeconds(ev.StartSeconds):mm\\:ss}..{TimeSpan.FromSeconds(ev.EndSeconds):mm\\:ss}] {tag}: {ev.Clip.Label}{badge}");
+                }
             }
 
             _simSources = cached.Sources;
             _simCurrentPlan = cached.Plan;
             double duration = Math.Max(1.0, cached.Plan.TimelineDurationSeconds);
-            if (!isZap && !_stationClockOffsets.ContainsKey(station.Key))
+            if (!keepCurrentClockOffset && (AlwaysStartWithIntro || (!isZap && !_stationClockOffsets.ContainsKey(station.Key))))
                 _stationClockOffsets[station.Key] = -_radioWorldClock.Elapsed.TotalSeconds;
             double offset = _stationClockOffsets.TryGetValue(station.Key, out var o) ? o : 0;
             double clockPos = (_radioWorldClock.Elapsed.TotalSeconds + offset) % duration;
@@ -1111,20 +1412,34 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
 
         double end;
         DecodedAudio audio;
-        if (!prependStatic && _simPreloadedNext is { } pre && Math.Abs(pre.Start - start) < 0.25)
+        bool fromPreload = false;
+        (double Start, double End, DecodedAudio Audio)? preMatch = null;
+        if (!prependStatic)
         {
-            _simPreloadedNext = null;
+            lock (_simPreloadedWindows)
+            {
+                int idx = _simPreloadedWindows.FindIndex(p => Math.Abs(p.Start - start) < 0.35);
+                if (idx >= 0)
+                {
+                    preMatch = _simPreloadedWindows[idx];
+                    _simPreloadedWindows.RemoveAt(idx);
+                }
+            }
+        }
+        if (preMatch is { } pre)
+        {
             end = pre.End;
             audio = pre.Audio;
+            fromPreload = true;
         }
         else
         {
-            _simPreloadedNext = null;
             end = ComputeWindowEnd(plan, start);
             double len = Math.Max(1.0, end - start);
             var windowEvents = RadioMixRenderer.GetEventsInWindow(plan, start, len);
+            AppendSimDebug($"Buffering [{TimeSpan.FromSeconds(start):mm\\:ss}..{TimeSpan.FromSeconds(end):mm\\:ss}] ({windowEvents.Count} clip(s))...");
             var clips = await Task.Run(
-                () => DecodeSimulationClips(windowEvents, sources, root, ct),
+                () => DecodeSimulationClips(windowEvents, sources, root, ct, AppendSimDebug),
                 ct);
             ct.ThrowIfCancellationRequested();
             if (!IsSimulating || generation != _simGeneration) return;
@@ -1143,6 +1458,18 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         StartSimulationTicker();
         _simPlayer.Play(audio);
 
+        var activeEvents = RadioMixRenderer.GetEventsInWindow(plan, start, Math.Max(1.0, end - start));
+        string srcNote = fromPreload ? " (from preload buffer)" : string.Empty;
+        AppendSimDebug($"Playing [{TimeSpan.FromSeconds(start):mm\\:ss}..{TimeSpan.FromSeconds(end):mm\\:ss}]{srcNote} ({activeEvents.Count} events):");
+        foreach (var ev in activeEvents)
+        {
+            string tag = ev.Clip.Kind == RadioSimClipKind.Host && !string.IsNullOrEmpty(ev.Clip.ForSongPosition)
+                ? $"HOST-{ev.Clip.ForSongPosition.ToUpperInvariant()}"
+                : ev.Clip.Kind.ToString().ToUpperInvariant();
+            string badge = FormatSongCorrelationBadge(ev.Clip, sources);
+            AppendSimDebug($"  -> [{TimeSpan.FromSeconds(ev.StartSeconds):mm\\:ss}..{TimeSpan.FromSeconds(ev.EndSeconds):mm\\:ss}] {tag}: {ev.Clip.Label}{badge}");
+        }
+
         double nextStart = end >= duration - 0.5 ? 0 : end;
         _ = PreloadNextSimulationWindowAsync(plan, sources, root, nextStart, generation, ct);
     }
@@ -1151,24 +1478,52 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         RadioBroadcastPlan plan,
         SimulationSourceSet sources,
         string root,
-        double nextStart,
+        double firstNextStart,
         int generation,
         CancellationToken ct)
     {
         try
         {
-            double nextEnd = ComputeWindowEnd(plan, nextStart);
-            double len = Math.Max(1.0, nextEnd - nextStart);
-            var windowEvents = RadioMixRenderer.GetEventsInWindow(plan, nextStart, len);
-            var clips = await Task.Run(() => DecodeSimulationClips(windowEvents, sources, root, ct), ct);
-            ct.ThrowIfCancellationRequested();
-            if (!IsSimulating || generation != _simGeneration) return;
+            double duration = Math.Max(1.0, plan.TimelineDurationSeconds);
+            double cursor = firstNextStart;
+            for (int slot = 1; slot <= PreloadWindowTarget; slot++)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!IsSimulating || generation != _simGeneration) return;
 
-            var audio = await Task.Run(() => RadioMixRenderer.RenderWindow(plan, clips, nextStart, len, prependTuningStatic: false, ct), ct);
-            ct.ThrowIfCancellationRequested();
-            if (!IsSimulating || generation != _simGeneration) return;
+                double nextEnd = ComputeWindowEnd(plan, cursor);
+                double len = Math.Max(1.0, nextEnd - cursor);
 
-            _simPreloadedNext = (nextStart, nextEnd, audio);
+                bool alreadyCached;
+                lock (_simPreloadedWindows)
+                    alreadyCached = _simPreloadedWindows.Any(p => Math.Abs(p.Start - cursor) < 0.35);
+
+                if (!alreadyCached)
+                {
+                    var windowEvents = RadioMixRenderer.GetEventsInWindow(plan, cursor, len);
+                    AppendSimDebug($"Preloading {slot}/{PreloadWindowTarget} [{TimeSpan.FromSeconds(cursor):mm\\:ss}..{TimeSpan.FromSeconds(nextEnd):mm\\:ss}] ({windowEvents.Count} clip(s))...");
+                    var clips = await Task.Run(() => DecodeSimulationClips(windowEvents, sources, root, ct, AppendSimDebug), ct);
+                    ct.ThrowIfCancellationRequested();
+                    if (!IsSimulating || generation != _simGeneration) return;
+
+                    var audio = await Task.Run(() => RadioMixRenderer.RenderWindow(plan, clips, cursor, len, prependTuningStatic: false, ct), ct);
+                    ct.ThrowIfCancellationRequested();
+                    if (!IsSimulating || generation != _simGeneration) return;
+
+                    lock (_simPreloadedWindows)
+                    {
+                        if (!_simPreloadedWindows.Any(p => Math.Abs(p.Start - cursor) < 0.35))
+                        {
+                            _simPreloadedWindows.Add((cursor, nextEnd, audio));
+                            while (_simPreloadedWindows.Count > PreloadWindowTarget + 1)
+                                _simPreloadedWindows.RemoveAt(0);
+                        }
+                    }
+                    AppendSimDebug($"Preload {slot}/{PreloadWindowTarget} ready [{TimeSpan.FromSeconds(cursor):mm\\:ss}..{TimeSpan.FromSeconds(nextEnd):mm\\:ss}]");
+                }
+
+                cursor = nextEnd >= duration - 0.5 ? 0 : nextEnd;
+            }
         }
         catch
         {
@@ -1218,26 +1573,58 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
             : $"Now: {activeMain.Clip.Label} ({activeMain.Clip.Kind})";
 
         LiveStageTrackTitle = activeMain.Clip.Label;
-        var next = plan.Events.FirstOrDefault(e => e.StartSeconds > activeMain.StartSeconds && !e.DucksMusic);
-        SimulationNextText = next is null
-            ? "Next: looping broadcast"
-            : $"Next: {next.Clip.Label} ({next.Clip.Kind})";
+        var nextSong = plan.Events.FirstOrDefault(e => e.StartSeconds > activeMain.StartSeconds && e.Clip.Kind == RadioSimClipKind.Song);
+        if (nextSong is not null)
+        {
+            string nextLabel = !string.IsNullOrWhiteSpace(nextSong.Clip.Artist)
+                ? $"{nextSong.Clip.Artist} — {nextSong.Clip.Label}"
+                : nextSong.Clip.Label;
+            LiveStageUpNextTitle = nextLabel;
+            SimulationNextText = $"Next: {nextLabel}";
+        }
+        else
+        {
+            LiveStageUpNextTitle = "Looping broadcast";
+            SimulationNextText = "Next: looping broadcast";
+        }
 
         LiveStageBadgeText = activeHost is not null
-            ? "HOST TALKOVER"
+            ? activeHost.Clip.ForSongPosition?.ToLowerInvariant() switch
+            {
+                "intro" => "DJ INTRO",
+                "outro" => "DJ OUTRO",
+                _ => "DJ TALKOVER",
+            }
             : activeMain.Clip.Kind switch
             {
                 RadioSimClipKind.Song => "ON AIR",
-                RadioSimClipKind.Ident => "STATION ID",
+                RadioSimClipKind.Ident => "STINGER",
                 RadioSimClipKind.Ad => "COMMERCIAL",
                 RadioSimClipKind.News => "NEWS",
                 _ => "ON AIR",
             };
-        LiveStageTrackSubtitle = activeHost is not null && activeMain != activeHost
-            ? $"Host: {activeHost.Clip.Label} · {SimulationNextText}"
-            : !string.IsNullOrWhiteSpace(activeMain.Clip.Artist)
-                ? $"{activeMain.Clip.Artist} · {SimulationNextText}"
-                : SimulationNextText;
+
+        if (activeHost is not null && activeMain != activeHost)
+        {
+            LiveStageTrackSubtitle = !string.IsNullOrWhiteSpace(activeMain.Clip.Artist)
+                ? $"{activeMain.Clip.Artist} · {activeHost.Clip.Label}"
+                : activeHost.Clip.Label;
+        }
+        else if (!string.IsNullOrWhiteSpace(activeMain.Clip.Artist))
+        {
+            LiveStageTrackSubtitle = activeMain.Clip.Artist;
+        }
+        else
+        {
+            LiveStageTrackSubtitle = activeMain.Clip.Kind switch
+            {
+                RadioSimClipKind.Ident => "Station Stinger / Ident",
+                RadioSimClipKind.Ad => "Commercial Break",
+                RadioSimClipKind.News => "News / Weather",
+                RadioSimClipKind.Host => "Station Host",
+                _ => SelectedStation?.DisplayName ?? string.Empty,
+            };
+        }
 
         double trackElapsed = Math.Max(0, positionSeconds - activeMain.StartSeconds);
         double trackDur = Math.Max(0.1, activeMain.DurationSeconds);
@@ -1291,20 +1678,58 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         return EnsureCatalogStationTracks(station);
     }
 
-    private static SimulationSourceSet BuildSimulationSources(IEnumerable<RadioStationTrack> tracks)
+    private SimulationSourceSet BuildSimulationSources(IEnumerable<RadioStationTrack> tracks)
     {
         var set = new SimulationSourceSet();
+        var classifications = _hostLinks.ClassificationsByOffset;
         foreach (var track in tracks)
         {
             if (track.BankRow?.Entry is null || track.DurationMs <= 0)
                 continue;
-            var kind = ClassifySimulationKind(track);
+
+            RadioSimClipKind? kind;
+            string label = track.Title;
+            if (!track.Kind.Equals("Song", StringComparison.OrdinalIgnoreCase)
+                && classifications.TryGetValue(track.BankRow.Entry.Offset, out var cls)
+                && cls.ToSimKind() is { } classifiedKind)
+            {
+                // Skip clips whose spoken station callout clearly belongs to a different station.
+                if (SelectedStation is { } curStation
+                    && !string.IsNullOrWhiteSpace(cls.Station)
+                    && !cls.Station.Equals(curStation.DisplayName, StringComparison.OrdinalIgnoreCase)
+                    && !cls.Station.Equals(curStation.Key, StringComparison.OrdinalIgnoreCase)
+                    && classifiedKind != RadioSimClipKind.Ad
+                    && classifiedKind != RadioSimClipKind.News)
+                {
+                    continue;
+                }
+                kind = classifiedKind;
+                double effectiveSeconds = cls.DurationSeconds > 0 ? cls.DurationSeconds : track.DurationMs / 1000.0;
+                // Keep stinger pool strictly short (<= 15s) and never pollute the Ads pool with non-ad clips.
+                if (kind == RadioSimClipKind.Ident && effectiveSeconds > 15.0)
+                    kind = null;
+                else if (kind == RadioSimClipKind.Host && string.IsNullOrWhiteSpace(track.ForSong) && effectiveSeconds > 20.0)
+                    kind = null;
+                if (!string.IsNullOrWhiteSpace(cls.ShortTitle))
+                    label = cls.ShortTitle;
+            }
+            else
+            {
+                kind = ClassifySimulationKind(track);
+                // Without correlation metadata, skip long (>15s) untagged chatter clips instead of turning them into Ads.
+                if (kind == RadioSimClipKind.Ident && track.DurationMs > 15_000
+                    && !track.Kind.Contains("Stinger", StringComparison.OrdinalIgnoreCase)
+                    && !track.Kind.Contains("Ident", StringComparison.OrdinalIgnoreCase))
+                {
+                    kind = null;
+                }
+            }
             if (kind is null) continue;
 
             string id = $"{track.Archive}:{track.StreamIndex}:{track.StreamId}:{track.Number}";
             var clip = new RadioSimClip(
                 id,
-                track.Title,
+                label,
                 kind.Value,
                 track.DurationMs / 1000.0,
                 ForSong: track.ForSong,
@@ -1344,15 +1769,124 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         return null;
     }
 
+    private void AppendHostLinksForStation(SimulationSourceSet target, RadioStationItem station)
+    {
+        var links = _hostLinks.ForStation(station.DisplayName);
+        if (links.Count == 0)
+            links = _hostLinks.ForStation(station.Key);
+        if (links.Count == 0)
+        {
+            AppendSimDebug($"HostLinks: 0 links for '{station.DisplayName}' (file has {_hostLinks.Links.Count} total links)");
+            return;
+        }
+
+        var index = _index();
+        var rowByOffset = new Dictionary<ulong, RowItem>();
+        int added = 0;
+        int missingBank = 0;
+        foreach (var link in links)
+        {
+            if (!rowByOffset.TryGetValue(link.BankOffset, out var bankRow))
+            {
+                string wantFile = Path.GetFileName(link.Archive);
+                var entry = index.FirstOrDefault(e =>
+                    e.Offset == link.BankOffset
+                    && Path.GetFileName(e.Archive).Equals(wantFile, StringComparison.OrdinalIgnoreCase));
+                if (entry is null)
+                {
+                    missingBank++;
+                    continue;
+                }
+                bankRow = RowItem.ForEntry(entry);
+                rowByOffset[link.BankOffset] = bankRow;
+            }
+
+            string id = $"hostlink:{link.BankOffset:x}:{link.StreamIndex}:{link.StreamId:x8}:{link.Position}";
+            if (target.Tracks.ContainsKey(id))
+                continue;
+
+            int durMs = Math.Max(500, (int)Math.Round(link.DurationSeconds * 1000.0));
+            var track = new RadioStationTrack(
+                Number: target.Tracks.Count + 1,
+                Title: link.ShortTitle,
+                Artist: link.SongArtist,
+                Kind: link.IsOutro ? "Host Outro" : "Host Intro",
+                DurationMs: durMs,
+                SizeBytes: bankRow.Entry?.Size ?? 0,
+                Archive: bankRow.Entry?.Archive ?? link.Archive,
+                BankRow: bankRow,
+                StreamId: link.StreamId,
+                StreamIndex: link.StreamIndex,
+                IsChatter: true,
+                ForSong: link.SongTitle);
+
+            var clip = new RadioSimClip(
+                id,
+                link.ShortTitle,
+                RadioSimClipKind.Host,
+                link.DurationSeconds,
+                ForSong: link.SongTitle,
+                Artist: link.SongArtist,
+                ForSongPosition: link.Position);
+
+            target.Tracks[id] = track;
+            target.Hosts.Add(clip);
+            added++;
+        }
+        // Exclude untagged streams belonging to any known multi-stream DJ bank so they never leak as generic host clips before unrelated songs.
+        var djBankOffsets = new HashSet<ulong>(_hostLinks.BankStations.Keys);
+        foreach (var off in rowByOffset.Keys)
+            djBankOffsets.Add(off);
+        int removedUntaggedDj = target.Hosts.RemoveAll(h =>
+            string.IsNullOrWhiteSpace(h.ForSong)
+            && target.Tracks.TryGetValue(h.Id, out var tr)
+            && tr.BankRow?.Entry is { } ent
+            && djBankOffsets.Contains(ent.Offset));
+
+        AppendSimDebug($"HostLinks: loaded {added} clips for '{station.DisplayName}' (banks: {rowByOffset.Count}, missing: {missingBank}, filtered {removedUntaggedDj} untagged DJ bank streams)");
+    }
+
+    private static string FormatSongCorrelationBadge(RadioSimClip clip, SimulationSourceSet sources)
+    {
+        if (clip.Kind != RadioSimClipKind.Song)
+            return string.Empty;
+        bool hasIn = sources.Hosts.Any(h =>
+            !string.Equals(h.ForSongPosition, "outro", StringComparison.OrdinalIgnoreCase)
+            && RadioMixPlanner.MatchesForSong(h, clip));
+        bool hasOut = sources.Hosts.Any(h =>
+            string.Equals(h.ForSongPosition, "outro", StringComparison.OrdinalIgnoreCase)
+            && RadioMixPlanner.MatchesForSong(h, clip));
+        return (hasIn, hasOut) switch
+        {
+            (true, true) => "  [Intro + Outro]",
+            (true, false) => "  [Intro only]",
+            (false, true) => "  [Outro only]",
+            _ => "  [No Intro/Outro]",
+        };
+    }
+
     private static RadioBroadcastPlan BuildSimulationPlan(
         SimulationSourceSet sources,
         double targetSeconds,
         int seed,
-        RadioSimHistory? history = null)
+        RadioSimHistory? history = null,
+        bool alwaysStartWithIntro = false,
+        string? preferredFirstSong = null,
+        double songFadeSeconds = 4.0,
+        double introOverlapSeconds = 3.8,
+        double outroOverlapSeconds = 2.8,
+        double duckFadeSeconds = 0.65)
     {
         var options = new RadioSimOptions
         {
             TargetDurationSeconds = targetSeconds,
+            CrossfadeSeconds = Math.Clamp(songFadeSeconds, 0.2, 10.0),
+            IntroOverlapSeconds = Math.Clamp(introOverlapSeconds, 0.0, 8.0),
+            OutroOverlapSeconds = Math.Clamp(outroOverlapSeconds, 0.0, 8.0),
+            DuckFadeSeconds = Math.Clamp(duckFadeSeconds, 0.05, 2.0),
+            IdentEveryNSongs = 1,
+            AlwaysStartWithIntro = alwaysStartWithIntro,
+            PreferredFirstSongTitle = preferredFirstSong,
             Seed = seed,
         };
         return RadioMixPlanner.BuildPlan(
@@ -1389,7 +1923,8 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         IReadOnlyList<RadioBroadcastEvent> events,
         SimulationSourceSet sources,
         string root,
-        CancellationToken ct)
+        CancellationToken ct,
+        Action<string>? log = null)
     {
         var result = new Dictionary<string, DecodedAudio>(StringComparer.Ordinal);
         foreach (var clip in events.Select(e => e.Clip).DistinctBy(c => c.Id))
@@ -1397,6 +1932,9 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
             ct.ThrowIfCancellationRequested();
             if (!sources.Tracks.TryGetValue(clip.Id, out var track)) continue;
             if (track.BankRow?.Entry is not { } entry) continue;
+            string tag = clip.Kind == RadioSimClipKind.Host && !string.IsNullOrEmpty(clip.ForSongPosition)
+                ? $"HOST-{clip.ForSongPosition.ToUpperInvariant()}"
+                : clip.Kind.ToString().ToUpperInvariant();
             try
             {
                 var data = RageResource.ReadAll(Path.Combine(root, entry.Archive), entry.ToCarved());
@@ -1408,14 +1946,22 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
                 audio ??= decoded.ElementAtOrDefault(track.StreamIndex);
                 audio ??= decoded.FirstOrDefault();
                 if (audio is not null)
+                {
                     result[clip.Id] = audio;
+                    log?.Invoke($"  Loaded {tag}: {clip.Label} ({audio.Seconds:F1}s)");
+                }
+                else
+                {
+                    log?.Invoke($"  [!] Empty decode for {tag}: {clip.Label}");
+                }
             }
             catch (OperationCanceledException)
             {
                 throw;
             }
-            catch
+            catch (Exception ex)
             {
+                log?.Invoke($"  [!] Decode failed for {tag}: {clip.Label} ({ex.Message})");
             }
         }
         return result;

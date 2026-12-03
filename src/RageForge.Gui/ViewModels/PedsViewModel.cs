@@ -67,6 +67,23 @@ public sealed partial class PedsViewModel : ViewModelBase, IDisposable
     public bool HasLayers => MeshLayers.Count > 1;
     public string LayersButtonText => MeshLayers.Count > 0 ? $"Layers ({MeshLayers.Count})" : "Layers";
 
+    public IReadOnlyList<string> TintPresets => PedFabricBaker.TintPresets;
+    public IReadOnlyList<PedFabricStyle> FabricStyles => PedFabricBaker.FabricStyles;
+
+    [ObservableProperty] private bool _enableFabric = true;
+    [ObservableProperty] private string _selectedTintPreset = "Auto";
+    [ObservableProperty] private PedFabricStyle _selectedFabricStyle = PedFabricStyle.Auto;
+
+    partial void OnEnableFabricChanged(bool value) => ReloadCurrentPed();
+    partial void OnSelectedTintPresetChanged(string value) => ReloadCurrentPed();
+    partial void OnSelectedFabricStyleChanged(PedFabricStyle value) => ReloadCurrentPed();
+
+    private void ReloadCurrentPed()
+    {
+        if (SelectedPed is { } ped)
+            _ = ShowAsync(ped.Character);
+    }
+
     [RelayCommand]
     private void SoloLayer(MeshLayerItem? layer)
     {
@@ -195,7 +212,8 @@ public sealed partial class PedsViewModel : ViewModelBase, IDisposable
         var faces = ped.Head is null ? FacePresets.Empty : await Faces();
         ct.ThrowIfCancellationRequested();
         var root = _gameRoot();
-        return await Task.Run(() => PedAssembler.Assemble(root, ped, catalog, faces), ct);
+        var fabric = new PedFabricOptions(Enabled: EnableFabric, TintPreset: SelectedTintPreset, Style: SelectedFabricStyle);
+        return await Task.Run(() => PedAssembler.Assemble(root, ped, catalog, faces, fabric), ct);
     }
 
     private async Task ShowAsync(PedCharacter ped)

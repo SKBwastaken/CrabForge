@@ -243,9 +243,31 @@
                 </DockPanel>
             </Panel>
 
-            <TextBox IsVisible="{Binding IsText}" Text="{Binding Text}" IsReadOnly="True" AcceptsReturn="True"
-                     FontFamily="{StaticResource RfMono}" BorderThickness="0" Padding="10,8" TextWrapping="NoWrap"
-                     ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+            <DockPanel IsVisible="{Binding IsText}">
+                <Border DockPanel.Dock="Top" IsVisible="{Binding HasMetadataViews}"
+                        Background="{DynamicResource RfChrome}" BorderBrush="{DynamicResource RfBorder}"
+                        BorderThickness="0,0,0,1" Padding="8,5">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
+                            <ToggleButton Classes="pill" Content="XML" IsChecked="{Binding IsPsinXml, Mode=OneWay}"
+                                          Command="{Binding SetMetadataViewCommand}" CommandParameter="XML" Height="24" Padding="10,0" />
+                            <ToggleButton Classes="pill" Content="JSON" IsChecked="{Binding IsPsinJson, Mode=OneWay}"
+                                          Command="{Binding SetMetadataViewCommand}" CommandParameter="JSON" Height="24" Padding="10,0" />
+                            <ToggleButton Classes="pill" Content="Schema" IsChecked="{Binding IsPsinSchema, Mode=OneWay}"
+                                          Command="{Binding SetMetadataViewCommand}" CommandParameter="Schema" Height="24" Padding="10,0" />
+                            <ToggleButton Classes="pill" Content="Hex" IsChecked="{Binding IsPsinHex, Mode=OneWay}"
+                                          Command="{Binding SetMetadataViewCommand}" CommandParameter="Hex" Height="24" Padding="10,0" />
+                        </StackPanel>
+                        <TextBox Grid.Column="1" Text="{Binding MetadataSearch}" PlaceholderText="Filter lines in metadata..."
+                                 Height="26" MinHeight="26" Padding="8,3" FontSize="12" MaxWidth="360" HorizontalAlignment="Left" />
+                        <TextBlock Grid.Column="2" Text="{Binding MetadataSearchStats}" FontSize="11"
+                                   Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <TextBox Text="{Binding Text}" IsReadOnly="True" AcceptsReturn="True"
+                         FontFamily="{StaticResource RfMono}" BorderThickness="0" Padding="10,8" TextWrapping="NoWrap"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+            </DockPanel>
 
             <Grid IsVisible="{Binding IsShader}" ColumnDefinitions="300,Auto,*">
                 <DockPanel>

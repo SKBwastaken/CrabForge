@@ -14,8 +14,20 @@ public static class ChangelogStore
     public static IReadOnlyList<ChangelogRelease> Releases { get; } =
     [
         new(
-            "v0.12.2",
+            "v0.13.0",
             "Current Release",
+            "Video Tab, Central Preferences, Toggleable Tag & Transcript Packs, BCPack BC3/4/5 & Live Radio Overhaul",
+            [
+                "Added a dedicated Video tab (Ctrl+4) with full-text & transcript search, resolution/duration/size sorting, filter pills, and live right-hand Video Preview & Transcript Popout.",
+                "Added a central Preferences window (one-click Settings) with Appearance (accent & background presets + full-spectrum Custom HSV color pickers + Gaming. RGB + Reset), Tag Packs & Labels, Keybindings, inline Presets editor, Tools & Decoders, and Updates & About.",
+                "Added non-destructive toggleable Tag Packs and Video Transcript Packs under Settings -> Tag Packs & Labels (enable/disable/remove individual JSON packs live without overwriting personal tags).",
+                "Added high-contrast accent highlights for active top-bar tabs, view pills, and filter chips.",
+                "Added clean-room BCPack BC3/BC4/BC5 texture decoding, Ped fabric baking & tinting, and a PSIN (.pso) XML/JSON/Schema/Hex metadata inspector.",
+                "Overhauled Live Radio with strict artist/title intro/outro matching, short station stinger fallbacks, tunable Transitions sliders, 3-window background preloading, smart two-step Skip, auto-scrolling Debug Log, responsive layout, and Catalog Export.",
+            ]),
+        new(
+            "v0.12.2",
+            "Previous Release",
             "Smooth GPU Texture Zoom, Toggleable Model Layers & Random Asset Keybind",
             [
                 "Textures preview right-hand sidebar width is now persistent across sessions.",

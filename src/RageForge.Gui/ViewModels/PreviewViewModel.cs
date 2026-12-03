@@ -14,6 +14,7 @@ using RageForge.Core.Audio;
 using RageForge.Core.Carve;
 using RageForge.Core.Imaging;
 using RageForge.Core.Index;
+using RageForge.Core.Metadata;
 using RageForge.Core.Model;
 using RageForge.Core.Shaders;
 using RageForge.Core.Ttpf;
@@ -310,6 +311,71 @@ public sealed partial class PreviewViewModel : ViewModelBase, IDisposable
     public bool IsText => Mode == PreviewMode.Text;
     public bool IsShader => Mode == PreviewMode.Shader;
     public bool IsLoading => Mode == PreviewMode.None;
+
+    private string? _psinXml;
+    private string? _psinJson;
+    private string? _psinSchema;
+    private string? _psinHex;
+
+    [ObservableProperty] private bool _hasMetadataViews;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPsinXml), nameof(IsPsinJson), nameof(IsPsinSchema), nameof(IsPsinHex))]
+    private string _metadataViewMode = "XML";
+
+    [ObservableProperty] private string _metadataSearch = string.Empty;
+    [ObservableProperty] private string _metadataSearchStats = string.Empty;
+
+    public bool IsPsinXml => MetadataViewMode == "XML";
+    public bool IsPsinJson => MetadataViewMode == "JSON";
+    public bool IsPsinSchema => MetadataViewMode == "Schema";
+    public bool IsPsinHex => MetadataViewMode == "Hex";
+
+    [RelayCommand]
+    private void SetMetadataView(string mode)
+    {
+        if (string.IsNullOrWhiteSpace(mode)) return;
+        MetadataViewMode = mode;
+        RefreshMetadataText();
+    }
+
+    partial void OnMetadataSearchChanged(string value) => RefreshMetadataText();
+
+    private void ClearMetadataViews()
+    {
+        _psinXml = _psinJson = _psinSchema = _psinHex = null;
+        HasMetadataViews = false;
+        MetadataSearch = string.Empty;
+        MetadataSearchStats = string.Empty;
+    }
+
+    private void RefreshMetadataText()
+    {
+        if (!HasMetadataViews) return;
+        string raw = MetadataViewMode switch
+        {
+            "JSON" => _psinJson ?? string.Empty,
+            "Schema" => _psinSchema ?? string.Empty,
+            "Hex" => _psinHex ?? string.Empty,
+            _ => _psinXml ?? string.Empty,
+        };
+        if (string.IsNullOrWhiteSpace(MetadataSearch))
+        {
+            Text = raw;
+            MetadataSearchStats = string.Empty;
+            return;
+        }
+        var needle = MetadataSearch.Trim();
+        var lines = raw.Split('\n');
+        var matched = new List<string>(Math.Min(lines.Length, 256));
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (lines[i].Contains(needle, StringComparison.OrdinalIgnoreCase))
+                matched.Add($"{i + 1,5}: {lines[i].TrimEnd('\r')}");
+        }
+        MetadataSearchStats = $"{matched.Count:N0} / {lines.Length:N0} lines";
+        Text = matched.Count > 0 ? string.Join(Environment.NewLine, matched) : $"(No lines matching \"{needle}\")";
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VolumeText), nameof(VolumeGlyph))]
@@ -818,12 +884,46 @@ public sealed partial class PreviewViewModel : ViewModelBase, IDisposable
                 return;
 
             case ResourceKind.Xml or ResourceKind.Text:
+                ClearMetadataViews();
                 Text = Encoding.UTF8.GetString(data, 0, Math.Min(data.Length, MaxTextBytes));
                 Mode = PreviewMode.Text;
                 Info = RowItem.FormatSize((ulong)data.Length);
                 return;
+
+            case ResourceKind.Pso:
+                var psin = await Task.Run(() =>
+                {
+                    var doc = PsinDocument.TryParse(data);
+                    if (doc is null) return ((PsinDocument?)null, string.Empty, string.Empty, string.Empty, Hex(data));
+                    string xml = PsinFormatters.ToXml(doc);
+                    string json = PsinFormatters.ToJson(doc);
+                    string schema = PsinFormatters.ToSchemaSummary(doc);
+                    string hexDump = Hex(data);
+                    return (doc, xml, json, schema, hexDump);
+                }, ct);
+                ct.ThrowIfCancellationRequested();
+                if (psin.Item1 is { } parsedDoc)
+                {
+                    _psinXml = psin.Item2;
+                    _psinJson = psin.Item3;
+                    _psinSchema = psin.Item4;
+                    _psinHex = psin.Item5;
+                    HasMetadataViews = true;
+                    MetadataSearch = string.Empty;
+                    MetadataViewMode = "XML";
+                    RefreshMetadataText();
+                    Mode = PreviewMode.Text;
+                    Info = $"PSIN Metadata    {parsedDoc.Sections.Count} sections    {parsedDoc.Structs.Count} structs    {parsedDoc.DataBlocks.Count} blocks    {RowItem.FormatSize((ulong)data.Length)}";
+                    return;
+                }
+                ClearMetadataViews();
+                Text = psin.Item5;
+                Mode = PreviewMode.Text;
+                Info = $"Binary Hex Dump (PSIN header unrecognized; first {Math.Min(data.Length, HexBytes):N0} of {data.Length:N0} bytes)";
+                return;
         }
 
+        ClearMetadataViews();
         int shown = Math.Min(data.Length, HexBytes);
         var hex = await Task.Run(() => Hex(data), ct);
         ct.ThrowIfCancellationRequested();
@@ -1403,6 +1503,7 @@ public sealed partial class PreviewViewModel : ViewModelBase, IDisposable
             PreviewMode.Video => FindRadVideo() is not null && FindFfmpeg() is not null ? "mp4" : "bk2",
             PreviewMode.Shader => ShowHlsl ? "hlsl" : "s",
             PreviewMode.Image => "png",
+            PreviewMode.Text when HasMetadataViews => MetadataViewMode switch { "JSON" => "json", "Schema" => "txt", "Hex" => "pso", _ => "xml" },
             _ => _row.Entry?.Kind switch { ResourceKind.Xml => "xml", ResourceKind.Text => "txt", _ => "bin" },
         };
         string stem = Mode == PreviewMode.Shader && SelectedShader is { } s ? $"shader_{s.Index:D5}"
@@ -1439,6 +1540,15 @@ public sealed partial class PreviewViewModel : ViewModelBase, IDisposable
                     break;
                 case PreviewMode.Image when _texture is { } tx:
                     await Task.Run(() => Png.Write(path, tx.Rgba, tx.Width, tx.Height));
+                    break;
+                case PreviewMode.Text when HasMetadataViews && MetadataViewMode is "XML" or "JSON" or "Schema":
+                    string metaOut = MetadataViewMode switch
+                    {
+                        "JSON" => _psinJson ?? string.Empty,
+                        "Schema" => _psinSchema ?? string.Empty,
+                        _ => _psinXml ?? string.Empty,
+                    };
+                    await File.WriteAllTextAsync(path, metaOut);
                     break;
                 default:
                     if (_data is null)

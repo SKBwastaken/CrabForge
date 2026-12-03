@@ -20,7 +20,9 @@ public sealed record TagPackImportOptions(
     bool ImportLabels,
     bool ImportColors,
     bool ImportNotes,
-    bool ImportPresets);
+    bool ImportPresets,
+    bool LoadAsTogglePack = true,
+    bool ImportTranscripts = true);
 
 public partial class TagPackDialog : Window
 {
@@ -85,6 +87,7 @@ public partial class TagPackDialog : Window
         int l = pack.Labels?.Count ?? 0;
         int c = pack.Colors?.Count ?? 0;
         int n = pack.Notes?.Count ?? 0;
+        int t = pack.Transcripts?.Count ?? 0;
         int p = pack.Presets?.Count ?? 0;
 
         dlg.ChkLabels.Content = $"Custom Labels ({l:N0})";
@@ -95,22 +98,34 @@ public partial class TagPackDialog : Window
         dlg.ChkColors.IsEnabled = c > 0;
         dlg.ChkColors.IsChecked = c > 0;
 
-        dlg.ChkNotes.Content = $"Folder Notes ({n:N0})";
+        dlg.ChkNotes.Content = $"Notes ({n:N0})";
         dlg.ChkNotes.IsEnabled = n > 0;
         dlg.ChkNotes.IsChecked = n > 0;
+
+        dlg.ChkTranscripts.IsVisible = t > 0;
+        dlg.ChkTranscripts.Content = $"Video Transcripts ({t:N0})";
+        dlg.ChkTranscripts.IsEnabled = t > 0;
+        dlg.ChkTranscripts.IsChecked = t > 0;
 
         dlg.ChkPresets.Content = $"Rename & Color Presets ({p:N0})";
         dlg.ChkPresets.IsEnabled = p > 0;
         dlg.ChkPresets.IsChecked = p > 0;
 
         dlg.MergePanel.IsVisible = true;
+        dlg.ChkLoadAsTogglePack.IsChecked = true;
+        dlg.ConflictRadiosPanel.IsEnabled = false;
+        dlg.ChkLoadAsTogglePack.IsCheckedChanged += (_, _) =>
+            dlg.ConflictRadiosPanel.IsEnabled = dlg.ChkLoadAsTogglePack.IsChecked != true;
+
         dlg.ConfirmButton.Content = "Import";
         dlg.ConfirmButton.Click += (_, _) => dlg.Close(new TagPackImportOptions(
             dlg.RbOverwrite.IsChecked == true,
             dlg.ChkLabels.IsChecked == true,
             dlg.ChkColors.IsChecked == true,
             dlg.ChkNotes.IsChecked == true,
-            dlg.ChkPresets.IsChecked == true));
+            dlg.ChkPresets.IsChecked == true,
+            dlg.ChkLoadAsTogglePack.IsChecked == true,
+            dlg.ChkTranscripts.IsChecked == true));
         return dlg;
     }
 }

@@ -38,6 +38,7 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
         LoadSavedVolume();
         _favorites.Changed += OnFavoritesChanged;
         ToolPaths.Changed += OnToolPathsChanged;
+        TagPackOverlayStore.Shared.Changed += OnTagPacksChanged;
         _player.Stopped += () =>
         {
             int gen = Volatile.Read(ref _playGeneration);
@@ -81,6 +82,96 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
     public bool IsAudioMode => !IsVideoMode;
 
     [ObservableProperty] private string _videoMetadata = string.Empty;
+
+    private RageForge.Core.Video.VideoTranscriptEntry? _currentTranscript;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVideoTranscript), nameof(VideoTranscriptBadge), nameof(VideoTranscriptKeywords), nameof(HasVideoTranscriptTranslation), nameof(VideoTranscriptDisplayText), nameof(OriginalTranscriptButtonText))]
+    private bool _hasTranscriptData;
+
+    [ObservableProperty]
+    private bool _isTranscriptExpanded;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VideoTranscriptDisplayText), nameof(OriginalTranscriptButtonText))]
+    private bool _showOriginalTranscript;
+
+    public bool HasVideoTranscript => _currentTranscript is { HasSpeech: true } t && !string.IsNullOrWhiteSpace(t.PrimaryEnglishText);
+
+    public bool HasVideoTranscriptTranslation => _currentTranscript?.HasEnglishTranslation == true;
+
+    public string OriginalTranscriptButtonText => ShowOriginalTranscript
+        ? "Show English"
+        : $"Original ({(_currentTranscript?.DetectedLanguage ?? "").ToUpperInvariant()})";
+
+    public string VideoTranscriptBadge
+    {
+        get
+        {
+            if (_currentTranscript is not { } t) return string.Empty;
+            if (!t.HasSpeech) return t.HasAudio ? "No speech detected" : "No audio track";
+            string lang = t.DetectedLanguage.ToUpperInvariant();
+            string langTag = t.HasEnglishTranslation ? $"{lang} -> EN" : lang;
+            return $"Transcript ({langTag} · {t.WordCount:N0} words)";
+        }
+    }
+
+    public string VideoTranscriptKeywords =>
+        _currentTranscript is { Keywords.Count: > 0 } t
+            ? "Keywords: " + string.Join(", ", t.Keywords.Take(10))
+            : string.Empty;
+
+    public string VideoTranscriptDisplayText
+    {
+        get
+        {
+            if (_currentTranscript is not { } t || !t.HasSpeech)
+                return string.Empty;
+            return ShowOriginalTranscript && t.HasEnglishTranslation
+                ? t.Transcript
+                : t.PrimaryEnglishText;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleOriginalTranscript()
+    {
+        if (HasVideoTranscriptTranslation)
+            ShowOriginalTranscript = !ShowOriginalTranscript;
+    }
+
+    private ulong _currentVideoOffset;
+
+    private void OnTagPacksChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (IsVideoMode && _currentVideoOffset != 0)
+            UpdateVideoTranscript(_currentVideoOffset);
+    });
+
+    private void UpdateVideoTranscript(ulong offset)
+    {
+        _currentVideoOffset = offset;
+        if (offset == 0)
+        {
+            _currentTranscript = null;
+        }
+        else if (TagPackOverlayStore.Shared.HasAnyTranscriptPack)
+        {
+            _currentTranscript = TagPackOverlayStore.Shared.GetTranscript(offset);
+        }
+        else
+        {
+            _currentTranscript = RageForge.Core.Video.VideoTranscriptStore.Shared.TryGetByOffset(offset);
+        }
+        ShowOriginalTranscript = false;
+        HasTranscriptData = _currentTranscript is not null;
+        OnPropertyChanged(nameof(HasVideoTranscript));
+        OnPropertyChanged(nameof(VideoTranscriptBadge));
+        OnPropertyChanged(nameof(VideoTranscriptKeywords));
+        OnPropertyChanged(nameof(HasVideoTranscriptTranslation));
+        OnPropertyChanged(nameof(VideoTranscriptDisplayText));
+        OnPropertyChanged(nameof(OriginalTranscriptButtonText));
+    }
 
     public string RadVideoStatus => ToolPaths.FindRadVideo() is { } p
         ? $"Decoder: {Path.GetFileName(p)}"
@@ -182,6 +273,7 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
         {
             IsVideoMode = false;
             VideoMetadata = string.Empty;
+            UpdateVideoTranscript(0);
             CurrentRow = row;
             IsOpen = true;
             LoadSavedVolume();
@@ -198,6 +290,7 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
             Tracks.Clear();
             SelectedTrack = null;
             UpdateFavoriteState();
+            UpdateVideoTranscript(ve.Offset);
             _ = LoadVideoMetaAsync(row, ve);
         }
     }
@@ -572,6 +665,7 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
         _timer.Stop();
         _favorites.Changed -= OnFavoritesChanged;
         ToolPaths.Changed -= OnToolPathsChanged;
+        TagPackOverlayStore.Shared.Changed -= OnTagPacksChanged;
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         _player.Dispose();

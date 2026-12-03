@@ -24,16 +24,36 @@ public static class PedAssembler
     private const float RootExtent = 0.12f;
     private const float RootHeight = -0.85f;
 
-    public static AssembledPed Assemble(string gameRoot, PedCharacter character, TextureCatalog catalog, FacePresets faces)
+    public static AssembledPed Assemble(string gameRoot, PedCharacter character, TextureCatalog catalog, FacePresets faces) =>
+        Assemble(gameRoot, character, catalog, faces, PedFabricOptions.Default);
+
+    public static AssembledPed Assemble(
+        string gameRoot,
+        PedCharacter character,
+        TextureCatalog catalog,
+        FacePresets faces,
+        PedFabricOptions? fabricOptions)
     {
+        var fabric = fabricOptions ?? PedFabricOptions.Default;
         var pieces = new IReadOnlyList<DecodedMesh>[character.Pieces.Count];
+        var piecePalettes = new TintPalette?[character.Pieces.Count];
         Parallel.For(0, pieces.Length, i =>
         {
             var e = character.Pieces[i].Entry;
             try
             {
-                var meshes = Drawable.ExtractMeshes(RageResource.Load(Path.Combine(gameRoot, e.Archive), e.ToCarved(), withGfx: true), catalog);
+                var res = RageResource.Load(Path.Combine(gameRoot, e.Archive), e.ToCarved(), withGfx: true);
+                var meshes = Drawable.ExtractMeshes(res, catalog);
                 pieces[i] = character.Pieces[i].Slot == PedSlot.Clothing && AtRoot(meshes) ? [] : meshes;
+                foreach (var m in pieces[i])
+                {
+                    if (m.TextureParams.FirstOrDefault(p => p.Param == TintPalette.Param) is { Hash: not 0 } tp
+                        && TintPalette.Find(res, tp.Hash) is { } foundPal)
+                    {
+                        piecePalettes[i] = foundPal;
+                        break;
+                    }
+                }
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or IndexOutOfRangeException)
             {
@@ -45,11 +65,13 @@ public static class PedAssembler
         var faceTexture = face is { } f ? catalog.Decode(f.Albedo) : null;
         var faceNormal = face is { Normal: not 0 } fn ? catalog.Decode(fn.Normal) : null;
         var skin = faceTexture is { } ft ? SkinTone(ft) : (DecodedTexture?)null;
-        var cloth = new Dictionary<ulong, DecodedTexture?>();
+        var cloth = new Dictionary<(ulong Hash, int PieceIndex), DecodedTexture?>();
 
         for (int i = 0; i < pieces.Length; i++)
         {
             var slot = character.Pieces[i].Slot;
+            var pieceName = character.Pieces[i].Name;
+            var pal = piecePalettes[i];
             foreach (var m in pieces[i])
             {
                 if (m.Texture is not null) continue;
@@ -62,10 +84,16 @@ public static class PedAssembler
                     Apply(m, s, SkinKey ^ face!.Value.Albedo);
                 else if (m.TextureParams.FirstOrDefault(p => p.Param == MaterialMaskParam) is { Hash: not 0 } mask)
                 {
-                    if (!cloth.TryGetValue(mask.Hash, out var shade))
-                        cloth[mask.Hash] = shade = catalog.Decode(mask.Hash) is { } raw ? Cloth(raw, ClothKey ^ mask.Hash) : null;
+                    var cacheKey = (mask.Hash, i);
+                    if (!cloth.TryGetValue(cacheKey, out var shade))
+                    {
+                        ulong bakedKey = ClothKey ^ mask.Hash ^ ((ulong)HashCode.Combine(fabric.Enabled, fabric.TintPreset, fabric.Style, pieceName) & 0xFFFF_FFFF);
+                        cloth[cacheKey] = shade = catalog.Decode(mask.Hash) is { } raw
+                            ? PedFabricBaker.Bake(raw, pal, fabric, bakedKey, pieceName)
+                            : null;
+                    }
                     if (shade is { } c)
-                        Apply(m, c, ClothKey ^ mask.Hash);
+                        Apply(m, c, c.Key);
                 }
             }
         }

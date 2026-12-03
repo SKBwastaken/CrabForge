@@ -1,0 +1,64 @@
+CrabForge Live Radio — Transition & Sequencing Rules
+====================================================
+
+1. Clip Categories
+------------------
+- Song        : Full music track.
+- Host Intro  : Song-specific DJ lead-in (`position = "intro"` in `radio_host_links.json`)
+                or generic station host talkover.
+- Host Outro  : Song-specific DJ back-announce (`position = "outro"` in `radio_host_links.json`).
+- Stinger     : Short station ident / jingle / bumper (`RadioSimClipKind.Ident`).
+- Ad / News   : Commercial break or news/weather segment (`RadioSimClipKind.Ad` / `News`).
+
+2. Transition Matrix (Fade & Overlap Rules)
+-------------------------------------------
+- Song -> Song (no outro, no stinger):
+    Standard song crossfade (`CrossfadeSeconds`, default 4.0s, user-adjustable slider).
+
+- Song -> Song (no outro, station has stingers):
+    Insert a random station stinger between songs (`IdentEveryNSongs = 1` in Live Radio).
+
+- Song -> Host Outro:
+    Outro starts overlapping the tail of the song (`OutroOverlapSeconds`, default 2.8s,
+    capped at 60% of outro duration and 20% of song duration).
+    Music ducks smoothly (`DuckFadeSeconds`, default 0.65s).
+    No audible fade-in/fade-out on the host voice itself (10ms anti-click only).
+
+- Host Intro -> Song:
+    Intro always starts first when `Start with Intro` is enabled or the intro is song-matched.
+    Song fades in over the tail of the intro (`IntroOverlapSeconds`, default 3.8s,
+    capped at 65% of intro duration and 25% of song duration) with music ducked under speech.
+    No audible fade-in/fade-out on the host voice itself (10ms anti-click only).
+
+- Host Voice -> Host Voice (e.g. Outro -> next Intro):
+    No crossfade and no audible fade-in/out on either voice clip (10ms anti-click only).
+
+- Song without Intro or Outro (if station has stingers):
+    Generally insert a random short station stinger (<= 15s) in place of a missing intro
+    or outro (never stacking two stingers back-to-back). Clean cut into the stinger, then
+    light crossfade from stinger into the following song.
+    Longer generic host/talk clips (> 15s) are treated as Ad/Break clips and are never
+    inserted as song intros when station stingers are available.
+
+- Ad / News -> Stinger:
+    Always insert a random station stinger after an Ad or News segment (if station has stingers).
+    NO crossfade / NO overlap (clean cut, 10ms anti-click only).
+
+- Ad / News -> Host Intro (if no stingers available):
+    NO crossfade / NO overlap (clean cut, 10ms anti-click only).
+
+- Stinger -> Host Intro:
+    NO crossfade / NO overlap (clean cut, 10ms anti-click only).
+
+- Stinger -> Song (no Host Intro in between):
+    Light crossfade overlap into the song (`min(1.2s, 30% of stinger duration, 15% of song duration)`).
+
+3. Host-Link Safety Rules
+-------------------------
+- Multi-stream DJ banks (`bank_stations` in `radio_host_links.json`) contain song-specific
+  intros/outros. Untagged streams from those banks are excluded from the generic host pool
+  so an unrelated song announcement can never play before another song.
+- Original transcript files (`radio_transcripts.json`, `radio_dj_transcripts.json`) and
+  `radio_catalog.json` are treated as read-only by correlation/link tools unless explicitly
+  applied.
+- All in-app UI labels, logs, and generated metadata titles remain in English.

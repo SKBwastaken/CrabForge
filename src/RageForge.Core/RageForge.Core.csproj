@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Ttpf\Bc7.json" LogicalName="RageForge.Core.Ttpf.Bc7.json" />
+    <EmbeddedResource Include="Ttpf\Bc345.json" LogicalName="RageForge.Core.Ttpf.Bc345.json" />
   </ItemGroup>
 
 </Project>

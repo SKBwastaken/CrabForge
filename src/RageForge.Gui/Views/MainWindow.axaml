@@ -16,6 +16,11 @@
         <KeyBinding Gesture="Alt+Up" Command="{Binding UpCommand}" />
         <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}" />
     </Window.KeyBindings>
+    <Window.Styles>
+        <Style Selector="ToggleButton.mode.radio-playing TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource RfAccent}" />
+        </Style>
+    </Window.Styles>
 
     <Panel>
     <DockPanel>
@@ -71,6 +76,36 @@
                               IsChecked="{Binding IsPreviewXLarge, Mode=OneWay}"
                               Command="{Binding SetHoverPreviewSizeCommand}" CommandParameter="360" />
                 </MenuItem>
+                <MenuItem Header="_Accent Color">
+                    <MenuItem Header="_Blue (Default)" ToggleType="Radio" GroupName="AccentColor"
+                              IsChecked="{Binding IsAccentBlue, Mode=OneWay}"
+                              Command="{Binding SetAccentColorCommand}" CommandParameter="#3B82F6" />
+                    <MenuItem Header="Crab _Coral" ToggleType="Radio" GroupName="AccentColor"
+                              IsChecked="{Binding IsAccentCoral, Mode=OneWay}"
+                              Command="{Binding SetAccentColorCommand}" CommandParameter="#EF4444" />
+                    <MenuItem Header="_Emerald" ToggleType="Radio" GroupName="AccentColor"
+                              IsChecked="{Binding IsAccentEmerald, Mode=OneWay}"
+                              Command="{Binding SetAccentColorCommand}" CommandParameter="#10B981" />
+                    <MenuItem Header="_Violet" ToggleType="Radio" GroupName="AccentColor"
+                              IsChecked="{Binding IsAccentViolet, Mode=OneWay}"
+                              Command="{Binding SetAccentColorCommand}" CommandParameter="#8B5CF6" />
+                    <MenuItem Header="_Amber" ToggleType="Radio" GroupName="AccentColor"
+                              IsChecked="{Binding IsAccentAmber, Mode=OneWay}"
+                              Command="{Binding SetAccentColorCommand}" CommandParameter="#F59E0B" />
+                    <MenuItem Header="_Teal" ToggleType="Radio" GroupName="AccentColor"
+                              IsChecked="{Binding IsAccentTeal, Mode=OneWay}"
+                              Command="{Binding SetAccentColorCommand}" CommandParameter="#14B8A6" />
+                    <MenuItem Header="_Pink" ToggleType="Radio" GroupName="AccentColor"
+                              IsChecked="{Binding IsAccentPink, Mode=OneWay}"
+                              Command="{Binding SetAccentColorCommand}" CommandParameter="#EC4899" />
+                    <MenuItem Header="_Cyan" ToggleType="Radio" GroupName="AccentColor"
+                              IsChecked="{Binding IsAccentCyan, Mode=OneWay}"
+                              Command="{Binding SetAccentColorCommand}" CommandParameter="#06B6D4" />
+                    <Separator />
+                    <MenuItem Header="_Gaming." ToggleType="Radio" GroupName="AccentColor"
+                              IsChecked="{Binding IsAccentGaming, Mode=OneWay}"
+                              Command="{Binding SetAccentColorCommand}" CommandParameter="GAMING" />
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="_Time of Day">
                     <MenuItem Header="_Dawn" ToggleType="Radio" GroupName="TimeOfDay" IsChecked="{Binding World.IsDawn, Mode=OneWay}"
@@ -97,19 +132,11 @@
                 <MenuItem Header="Load _Hash Names..." Name="MenuLoadHashNames" />
                 <MenuItem Header="Setup _RAD Video Tools (Bink)..." Name="MenuRadVideoSetup" />
                 <Separator />
-                <MenuItem Header="Export _Labels &amp; Colors..." Name="MenuExportTagPack" />
-                <MenuItem Header="Import _Labels &amp; Colors..." Name="MenuImportTagPack" />
+                <MenuItem Header="Tag _Packs &amp; Labels..." Name="MenuToolsTagPacks" />
                 <Separator />
                 <MenuItem Header="Clear _Thumbnail Cache" Name="MenuClearThumbCache" />
             </MenuItem>
-            <MenuItem Header="_Settings">
-                <MenuItem Header="_Keybindings..." Name="MenuKeybindings" />
-                <MenuItem Header="Rename &amp; Color _Presets..." Name="MenuManagePresets" />
-                <MenuItem Header="_Changelog..." Name="MenuChangelog" />
-                <Separator />
-                <MenuItem Header="{Binding CheckForUpdateMenuText}" Command="{Binding CheckForUpdateManualCommand}" />
-                <MenuItem Header="{Binding UpdateMenuText}" Command="{Binding InstallUpdateCommand}" />
-            </MenuItem>
+            <MenuItem Header="_Settings" Name="MenuSettingsDirect" />
         </Menu>
 
         <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
@@ -134,19 +161,25 @@
                         <TextBlock Text="Textures" VerticalAlignment="Center" />
                     </StackPanel>
                 </ToggleButton>
-                <ToggleButton Classes="mode" IsChecked="{Binding IsAudioMode}" ToolTip.Tip="Automatically grouped audio browser (Ctrl+4)">
+                <ToggleButton Classes="mode" IsChecked="{Binding IsVideoMode}" ToolTip.Tip="Browse Bink 2 videos, transcripts, and playback (Ctrl+4)">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="icon" Text="&#xE714;" />
+                        <TextBlock Text="Video" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton Classes="mode" IsChecked="{Binding IsAudioMode}" ToolTip.Tip="Automatically grouped audio browser (Ctrl+5)">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="icon" Text="&#xE8D6;" />
                         <TextBlock Text="Audio" VerticalAlignment="Center" />
                     </StackPanel>
                 </ToggleButton>
-                <ToggleButton Classes="mode" IsChecked="{Binding IsRadioMode}" ToolTip.Tip="Radio stations, banks, and tracks (Ctrl+5)">
+                <ToggleButton Classes="mode" Classes.radio-playing="{Binding Radio.IsRadioActive}" IsChecked="{Binding IsRadioMode}" ToolTip.Tip="Radio stations, banks, and tracks (Ctrl+6)">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="icon" Text="&#xE7F4;" />
                         <TextBlock Text="Radio" VerticalAlignment="Center" />
                     </StackPanel>
                 </ToggleButton>
-                <ToggleButton Classes="mode" IsChecked="{Binding IsFavoritesMode}" ToolTip.Tip="Saved favorites (Ctrl+6)">
+                <ToggleButton Classes="mode" IsChecked="{Binding IsFavoritesMode}" ToolTip.Tip="Saved favorites (Ctrl+7)">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="icon" Text="&#xE735;" />
                         <TextBlock Text="Favorites" VerticalAlignment="Center" />
@@ -171,9 +204,6 @@
                 </Button>
                 <Button Grid.Column="1" Classes="tool" Command="{Binding ForwardCommand}" ToolTip.Tip="Forward (Alt+Right)">
                     <TextBlock Classes="icon" Text="&#xE72A;" />
-                </Button>
-                <Button Grid.Column="2" Classes="tool" Command="{Binding UpCommand}" ToolTip.Tip="Up (Alt+Up)">
-                    <TextBlock Classes="icon" Text="&#xE74A;" />
                 </Button>
                 <Button Grid.Column="3" Classes="tool" Command="{Binding RefreshCommand}" ToolTip.Tip="Refresh (F5)">
                     <TextBlock Classes="icon" Text="&#xE72C;" />
@@ -400,6 +430,17 @@
                                        Foreground="#B0FFFFFF" FontSize="11" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <ToggleButton Classes="pill" Content="Fabric" IsChecked="{Binding EnableFabric}"
+                                          Height="24" Padding="8,0" FontSize="11"
+                                          ToolTip.Tip="Bake clothing tint palettes &amp; fabric weave onto garments" />
+                            <ComboBox ItemsSource="{Binding TintPresets}" SelectedItem="{Binding SelectedTintPreset}"
+                                      IsVisible="{Binding EnableFabric}" Height="24" MinHeight="24" Width="96" FontSize="11"
+                                      Padding="6,1" VerticalContentAlignment="Center"
+                                      ToolTip.Tip="Clothing tint preset (Auto uses embedded palette / garment type)" />
+                            <ComboBox ItemsSource="{Binding FabricStyles}" SelectedItem="{Binding SelectedFabricStyle}"
+                                      IsVisible="{Binding EnableFabric}" Height="24" MinHeight="24" Width="78" FontSize="11"
+                                      Padding="6,1" VerticalContentAlignment="Center"
+                                      ToolTip.Tip="Procedural fabric weave style" />
                             <ToggleButton Classes="pill" Content="{Binding LayersButtonText}" IsChecked="{Binding ShowLayers}"
                                           IsVisible="{Binding HasLayers}" Height="24" Padding="8,0" FontSize="11"
                                           ToolTip.Tip="Toggle individual mesh layers on/off or solo one" />
@@ -953,6 +994,86 @@
             </Grid>
         </Panel>
 
+        <Panel IsVisible="{Binding IsVideoMode}">
+            <DockPanel DataContext="{Binding Videos}" x:DataType="vm:VideoLibraryViewModel" Background="{DynamicResource RfSurface}">
+                <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
+                        BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="12,8">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                            <TextBox Grid.Column="0" Text="{Binding FilterText}"
+                                     PlaceholderText="Filter videos by name, label, archive, resolution, or transcript text..."
+                                     VerticalContentAlignment="Center" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding SortModes}" SelectedItem="{Binding SortMode}"
+                                      Width="148" VerticalAlignment="Center" ToolTip.Tip="Sort videos" />
+                            <Button Grid.Column="2" Classes="compact" Content="Clear" Height="28" Padding="10,0"
+                                    Command="{Binding ClearFilterCommand}" />
+                            <TextBlock Grid.Column="3" Text="{Binding SummaryText}" FontSize="11.5"
+                                       Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding FilterPills}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:VideoFilterPill">
+                                    <ToggleButton Classes="chip" Margin="0,0,6,4"
+                                                  IsChecked="{Binding IsActive, Mode=OneWay}"
+                                                  Command="{Binding $parent[ItemsControl].((vm:VideoLibraryViewModel)DataContext).SelectFilterCommand}"
+                                                  CommandParameter="{Binding Key}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Count}" FontFamily="{StaticResource RfMono}" FontSize="10"
+                                                       Opacity="0.8" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </ToggleButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <ListBox Name="VideoLibraryList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+                         Background="{DynamicResource RfSurface}" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:VideoLibraryItem">
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10" Margin="4,3">
+                                <Border Grid.Column="0" Width="4" Height="28" CornerRadius="2"
+                                        Background="{Binding TagAccentBrush}" IsVisible="{Binding HasTagColor}"
+                                        VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <Border IsVisible="{Binding HasSpeech}" Background="{DynamicResource RfAccent}"
+                                                CornerRadius="3" Padding="5,1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding SpeechBadge}" FontSize="9.5" FontWeight="SemiBold"
+                                                       Foreground="White" />
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding OriginalName}" FontFamily="{StaticResource RfMono}" FontSize="10.5"
+                                                   Foreground="{DynamicResource RfSubtle}" IsVisible="{Binding HasCustomLabel}" />
+                                        <TextBlock Text="{Binding Archive}" FontFamily="{StaticResource RfMono}" FontSize="10.5"
+                                                   Foreground="{DynamicResource RfSubtle}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding ResolutionText}" FontFamily="{StaticResource RfMono}" FontSize="11"
+                                           Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" Width="82" TextAlignment="Right" />
+                                <TextBlock Grid.Column="3" Text="{Binding DurationText}" FontFamily="{StaticResource RfMono}" FontSize="11"
+                                           Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" Width="54" TextAlignment="Right" />
+                                <TextBlock Grid.Column="4" Text="{Binding SizeText}" FontFamily="{StaticResource RfMono}" FontSize="11"
+                                           Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" Width="74" TextAlignment="Right" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Panel>
+
         <Panel IsVisible="{Binding IsAudioMode}">
             <Grid ColumnDefinitions="260,Auto,*" DataContext="{Binding AudioLibrary}" x:DataType="vm:AudioLibraryViewModel">
                 <DockPanel Grid.Column="0" Background="{DynamicResource RfSurface}">
@@ -1181,6 +1302,9 @@
                             <Button Name="RadioImportCatalogButton" Classes="compact" Height="26"
                                     Content="Import Catalog..."
                                     ToolTip.Tip="Import a local radio_catalog.json file for station playlists, artists, and song-matched host lines" />
+                            <Button Name="RadioExportCatalogButton" Classes="compact" Height="26"
+                                    Content="Export Catalog..."
+                                    ToolTip.Tip="Export your active radio_catalog.json so others can import song names and artists" />
                             <Button Classes="compact" Height="26" Command="{Binding RescanCommand}"
                                     IsEnabled="{Binding !IsScanning}" Content="Rescan"
                                     ToolTip.Tip="Reload radio_catalog.json and re-scan radio headers and songs" />
@@ -1233,7 +1357,7 @@
                     <GridSplitter Grid.Column="1" Width="1" Background="{DynamicResource RfBorder}" ResizeDirection="Columns" />
 
                     <!-- Right: Spacious Live Radio Stage -->
-                    <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*" Background="{DynamicResource RfBg}" Margin="16">
+                    <Grid Grid.Column="2" RowDefinitions="Auto,*" Background="{DynamicResource RfBg}" Margin="16">
                         <!-- Hero Player Card -->
                         <Border Grid.Row="0" Background="{DynamicResource RfSurface}"
                                 BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
@@ -1254,16 +1378,31 @@
                                     </Border>
                                 </Grid>
 
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="{Binding LiveStageTrackTitle}" FontSize="15" FontWeight="SemiBold"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding LiveStageTrackSubtitle}" FontSize="12"
-                                               Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock Text="NOW PLAYING" FontSize="10" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource RfAccent}" />
+                                        <TextBlock Text="{Binding LiveStageTrackTitle}" FontSize="16" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding LiveStageTrackSubtitle}" FontSize="12"
+                                                   Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="{DynamicResource RfBg}"
+                                            BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
+                                            CornerRadius="6" Padding="10,6" MaxWidth="280" VerticalAlignment="Center">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="UP NEXT" FontSize="9" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource RfSubtle}" />
+                                            <TextBlock Text="{Binding LiveStageUpNextTitle}" FontSize="12" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
 
                                 <StackPanel Spacing="4">
                                     <ProgressBar Minimum="0" Maximum="100" Value="{Binding SimulationTrackProgress}"
-                                                 Height="5" MinHeight="5" />
+                                                 Height="7" MinHeight="7" CornerRadius="3"
+                                                 Background="#38808080" Foreground="{DynamicResource RfAccent}" />
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock Grid.Column="0" Text="{Binding SimulationStatusText}" FontSize="11"
                                                    Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" />
@@ -1273,25 +1412,37 @@
                                 </StackPanel>
 
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                        <Button Classes="compact" Height="30" Padding="12,0" Content="&lt; Prev"
+                                    <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Classes="compact" Height="30" Padding="12,0" Margin="0,0,6,6" Content="&lt; Prev"
                                                 Command="{Binding ZapPreviousStationCommand}" IsEnabled="{Binding CanZapStations}"
                                                 ToolTip.Tip="Zap to previous station" />
-                                        <Button Name="SimulateRadioButton" Classes="accent" Height="30" MinWidth="112"
+                                        <Button Name="SimulateRadioButton" Classes="accent" Height="30" MinWidth="112" Margin="0,0,6,6"
                                                 HorizontalContentAlignment="Center"
                                                 Content="{Binding SimulationButtonText}"
                                                 Command="{Binding ToggleSimulationCommand}"
                                                 IsEnabled="{Binding CanSimulateStation}"
                                                 ToolTip.Tip="Tune into live synchronized radio for the selected station" />
-                                        <Button Classes="compact" Height="30" Padding="12,0" Content="Skip"
+                                        <Button Classes="compact" Height="30" Padding="12,0" Margin="0,0,6,6" Content="Skip"
                                                 Command="{Binding SkipSimulatedTrackCommand}" IsEnabled="{Binding IsSimulating}"
-                                                ToolTip.Tip="Skip to next song (starting at its host intro)" />
-                                        <Button Classes="compact" Height="30" Padding="12,0" Content="Next &gt;"
+                                                ToolTip.Tip="Jump to the last 10 seconds of the current song (click again to skip to the next song)" />
+                                        <Button Classes="compact" Height="30" Padding="12,0" Margin="0,0,6,6" Content="Next &gt;"
                                                 Command="{Binding ZapNextStationCommand}" IsEnabled="{Binding CanZapStations}"
                                                 ToolTip.Tip="Zap to next station" />
-                                    </StackPanel>
+                                        <Button Classes="compact" Height="30" Padding="10,0" Margin="0,0,10,6" Content="Test Intro/Outro"
+                                                Command="{Binding TestSongCorrelationCommand}" IsEnabled="{Binding CanSimulateStation}"
+                                                ToolTip.Tip="Play a matched DJ Intro -> Song -> DJ Outro sequence for the selected station (or selected song)" />
+                                        <CheckBox Content="Start with Intro" IsChecked="{Binding AlwaysStartWithIntro}"
+                                                  FontSize="12" Margin="0,0,10,6" VerticalAlignment="Center"
+                                                  ToolTip.Tip="Always start playback with a matching DJ song intro transitioning into the song" />
+                                        <CheckBox Content="Transitions" IsChecked="{Binding ShowTransitionSettings}"
+                                                  FontSize="12" Margin="0,0,10,6" VerticalAlignment="Center"
+                                                  ToolTip.Tip="Tune song fade and DJ intro/outro overlap timings" />
+                                        <CheckBox Content="Debug Log" IsChecked="{Binding ShowSimulationDebugLog}"
+                                                  FontSize="12" Margin="0,0,6,6" VerticalAlignment="Center"
+                                                  ToolTip.Tip="Show live radio host-link and broadcast plan debug log" />
+                                    </WrapPanel>
 
-                                    <Grid Grid.Column="1" ColumnDefinitions="Auto,120,Auto" ColumnSpacing="6" VerticalAlignment="Center">
+                                    <Grid Grid.Column="1" ColumnDefinitions="Auto,120,Auto" ColumnSpacing="6" VerticalAlignment="Top" Margin="0,1,0,0">
                                         <Button Grid.Column="0" Classes="compact" Height="28" Width="30" Padding="0"
                                                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                                 Command="{Binding ToggleSimulationMuteCommand}" ToolTip.Tip="Mute / Unmute">
@@ -1304,38 +1455,75 @@
                                                    Width="36" TextAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
                                 </Grid>
-                            </StackPanel>
-                        </Border>
 
-                        <!-- Mix Settings & Offline Export Strip -->
-                        <Border Grid.Row="1" Background="{DynamicResource RfSurface}"
-                                BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
-                                CornerRadius="8" Padding="14,10" Margin="0,12,0,12">
-                            <StackPanel Spacing="8">
-                                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="12">
-                                    <CheckBox Grid.Column="0" Content="Shared global ads &amp; news"
-                                              IsChecked="{Binding IncludeGlobalAds}" FontSize="12" VerticalAlignment="Center" />
-                                    <CheckBox Grid.Column="1" Content="Tuning static on zap"
-                                              IsChecked="{Binding TuningStaticEnabled}" FontSize="12" VerticalAlignment="Center" />
-                                    <ComboBox Grid.Column="3" ItemsSource="{Binding ExportMixLengths}"
-                                              SelectedItem="{Binding ExportMixLength}" Height="26" Width="82"
-                                              VerticalAlignment="Center" ToolTip.Tip="Offline mix export length" />
-                                    <Button Grid.Column="4" Name="RadioExportMixButton" Classes="compact" Height="26" Padding="12,0"
-                                            Content="Export Mix (.wav)" IsEnabled="{Binding CanExportSimulationMix}"
-                                            ToolTip.Tip="Render a simulated station broadcast to a WAV file" />
-                                </Grid>
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding IsSimulationExporting}">
-                                    <ProgressBar Grid.Column="0" Minimum="0" Maximum="100" Value="{Binding SimulationProgress}"
-                                                 Height="5" MinHeight="5" VerticalAlignment="Center" />
-                                    <Button Grid.Column="1" Classes="compact" Content="Cancel Export" Height="24"
-                                            Command="{Binding CancelSimulationExportCommand}" />
-                                </Grid>
+                                <Border IsVisible="{Binding ShowTransitionSettings}"
+                                        Background="{DynamicResource RfBg}" BorderBrush="{DynamicResource RfBorder}"
+                                        BorderThickness="1" CornerRadius="6" Padding="10,7">
+                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <StackPanel Width="185" Margin="0,0,14,4" Spacing="2">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Song Fade" FontSize="11" Foreground="{DynamicResource RfSubtle}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding SongFadeText}" FontSize="11" FontFamily="{StaticResource RfMono}" />
+                                            </Grid>
+                                            <Slider Minimum="0.5" Maximum="8.0" SmallChange="0.1" LargeChange="0.5" Value="{Binding SongFadeSeconds}"
+                                                    ToolTip.Tip="Fade-in and fade-out duration for songs" />
+                                        </StackPanel>
+                                        <StackPanel Width="185" Margin="0,0,14,4" Spacing="2">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Intro Overlap" FontSize="11" Foreground="{DynamicResource RfSubtle}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding IntroOverlapText}" FontSize="11" FontFamily="{StaticResource RfMono}" />
+                                            </Grid>
+                                            <Slider Minimum="0.0" Maximum="6.0" SmallChange="0.1" LargeChange="0.5" Value="{Binding IntroOverlapSeconds}"
+                                                    ToolTip.Tip="How many seconds before the end of a DJ intro the song begins fading in" />
+                                        </StackPanel>
+                                        <StackPanel Width="185" Margin="0,0,14,4" Spacing="2">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Outro Overlap" FontSize="11" Foreground="{DynamicResource RfSubtle}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding OutroOverlapText}" FontSize="11" FontFamily="{StaticResource RfMono}" />
+                                            </Grid>
+                                            <Slider Minimum="0.0" Maximum="6.0" SmallChange="0.1" LargeChange="0.5" Value="{Binding OutroOverlapSeconds}"
+                                                    ToolTip.Tip="How many seconds before the end of a song the DJ outro begins" />
+                                        </StackPanel>
+                                        <StackPanel Width="185" Margin="0,0,14,4" Spacing="2">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Duck Fade" FontSize="11" Foreground="{DynamicResource RfSubtle}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding DuckFadeText}" FontSize="11" FontFamily="{StaticResource RfMono}" />
+                                            </Grid>
+                                            <Slider Minimum="0.1" Maximum="1.5" SmallChange="0.05" LargeChange="0.1" Value="{Binding DuckFadeSeconds}"
+                                                    ToolTip.Tip="How smoothly music ducks down/up underneath DJ voice lines" />
+                                        </StackPanel>
+                                        <Button Classes="compact" Content="Reset" Height="24" Padding="10,0" FontSize="11" Margin="0,6,0,4"
+                                                VerticalAlignment="Center" Command="{Binding ResetTransitionSettingsCommand}"
+                                                ToolTip.Tip="Reset transition timings to defaults" />
+                                    </WrapPanel>
+                                </Border>
+
+                                <Border IsVisible="{Binding ShowSimulationDebugLog}"
+                                        Background="{DynamicResource RfBg}" BorderBrush="{DynamicResource RfBorder}"
+                                        BorderThickness="1" CornerRadius="6" Padding="8,6" MaxHeight="145">
+                                    <DockPanel>
+                                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="0,0,0,4">
+                                            <TextBlock Text="Live Radio Debug Log" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" />
+                                            <Button Grid.Column="1" Name="RadioSimDebugScrollBottomButton" Classes="compact"
+                                                    Content="&#x21A1;" Height="20" Padding="7,0" FontSize="11"
+                                                    ToolTip.Tip="Scroll to bottom" />
+                                            <Button Grid.Column="2" Classes="compact" Content="Clear" Height="20" Padding="8,0" FontSize="10"
+                                                    Command="{Binding ClearSimulationDebugLogCommand}" />
+                                        </Grid>
+                                        <TextBox Name="RadioSimDebugLogBox" Text="{Binding SimulationDebugLogText}" IsReadOnly="True" AcceptsReturn="True"
+                                                 FontFamily="{StaticResource RfMono}" FontSize="10" BorderThickness="0"
+                                                 Background="Transparent" Padding="0" TextWrapping="NoWrap"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                                    </DockPanel>
+                                </Border>
                             </StackPanel>
                         </Border>
 
                         <!-- Station Rotation Preview -->
-                        <Border Grid.Row="2" Background="{DynamicResource RfSurface}"
-                                BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" CornerRadius="8">
+                        <Border Grid.Row="1" Background="{DynamicResource RfSurface}"
+                                BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" CornerRadius="8" Margin="0,12,0,0">
                             <DockPanel>
                                 <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
                                         BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="12,7">
@@ -1391,8 +1579,7 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch"
-                                  Background="{DynamicResource RfBorder}" ResizeDirection="Rows" />
+                    <Border Grid.Row="1" Height="1" Background="{DynamicResource RfBorder}" Margin="0,4" />
 
                     <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*,Auto" Margin="8,6,8,8">
                         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
@@ -2370,7 +2557,7 @@
                         </ListBox>
 
                         <DockPanel IsVisible="{Binding IsVideoMode}" Margin="10,10,10,8">
-                            <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+                            <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
                                 <Button Name="VideoPreviewPlayButton" Classes="accent" Height="30" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <TextBlock Classes="icon" Text="&#xE768;" />
@@ -2379,6 +2566,50 @@
                                 </Button>
                                 <TextBlock Text="Double-click, Enter or Space to play" Foreground="{DynamicResource RfSubtle}"
                                            FontSize="11" HorizontalAlignment="Center" />
+
+                                <Border IsVisible="{Binding HasVideoTranscript}"
+                                        Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                        BorderThickness="1" CornerRadius="6" Padding="8,6">
+                                    <StackPanel Spacing="6">
+                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                                            <ToggleButton Grid.Column="0" Classes="pill" IsChecked="{Binding IsTranscriptExpanded}"
+                                                          Height="24" Padding="8,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                          ToolTip.Tip="Expand or collapse full video transcript">
+                                                <TextBlock Text="{Binding VideoTranscriptBadge}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                            </ToggleButton>
+                                            <Button Grid.Column="1" Name="VideoTranscriptCopyButton" Classes="tool" Width="24" Height="24"
+                                                    ToolTip.Tip="Copy transcript to clipboard">
+                                                <TextBlock Classes="icon" Text="&#xE8C8;" FontSize="12" />
+                                            </Button>
+                                            <Button Grid.Column="2" Name="VideoTranscriptPopoutButton" Classes="tool" Width="24" Height="24"
+                                                    ToolTip.Tip="Open full transcript in a floating popout window">
+                                                <TextBlock Classes="icon" Text="&#xE8A7;" FontSize="12" />
+                                            </Button>
+                                        </Grid>
+
+                                        <StackPanel IsVisible="{Binding IsTranscriptExpanded}" Spacing="5">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding HasVideoTranscriptTranslation}">
+                                                <TextBlock Grid.Column="0" Text="{Binding VideoTranscriptKeywords}" FontSize="10"
+                                                           Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                           ToolTip.Tip="{Binding VideoTranscriptKeywords}" />
+                                                <Button Grid.Column="1" Classes="compact" Height="20" Padding="7,0" FontSize="10"
+                                                        Content="{Binding OriginalTranscriptButtonText}"
+                                                        Command="{Binding ToggleOriginalTranscriptCommand}" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding VideoTranscriptKeywords}" FontSize="10"
+                                                       Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis"
+                                                       IsVisible="{Binding !HasVideoTranscriptTranslation}"
+                                                       ToolTip.Tip="{Binding VideoTranscriptKeywords}" />
+                                            <Border Background="{DynamicResource RfBg}" BorderBrush="{DynamicResource RfBorder}"
+                                                    BorderThickness="1" CornerRadius="4" Padding="7,5" MaxHeight="220">
+                                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                    <SelectableTextBlock Text="{Binding VideoTranscriptDisplayText}" FontSize="11.5"
+                                                                         LineHeight="17" TextWrapping="Wrap" />
+                                                </ScrollViewer>
+                                            </Border>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
 
                             <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,1,0,0"

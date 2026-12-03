@@ -96,6 +96,7 @@ public partial class MainWindow : Window
         PresetStore.Shared.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(PopulatePresetsMenus);
         PopulateTagVisibilityMenu();
         TagVisibilitySettings.Shared.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(PopulateTagVisibilityMenu);
+        TagPackOverlayStore.Shared.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(PopulateTagVisibilityMenu);
         MenuFavorite.Click += async (_, _) => await FavoriteRowAsync(ActiveSelectedRow());
         CtxFavorite.Click += async (_, _) => await FavoriteRowAsync(List.SelectedItem as RowItem);
         MenuUnfavorite.Click += (_, _) => UnfavoriteRow(ActiveSelectedRow());
@@ -120,11 +121,35 @@ public partial class MainWindow : Window
         AudioPreviewTrackList.DoubleTapped += (_, _) => Vm?.AudioPreview.PlayCommand.Execute(null);
         AudioPreviewFavButton.Click += async (_, _) => await FavoriteRowAsync(Vm?.AudioPreview.CurrentRow);
         AudioPreviewExportButton.Click += async (_, _) => await ExportAudioPreviewWavAsync();
+        VideoLibraryList.DoubleTapped += (_, _) =>
+        {
+            if (Vm is { } vm && (VideoLibraryList.SelectedItem as VideoLibraryItem ?? vm.Videos.SelectedItem) is { } vitem)
+                vm.Open(vitem.Row);
+        };
+        VideoLibraryList.KeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Enter or Key.Space
+                && Vm is { } vm
+                && (VideoLibraryList.SelectedItem as VideoLibraryItem ?? vm.Videos.SelectedItem) is { } vitem)
+            {
+                vm.Open(vitem.Row);
+                e.Handled = true;
+            }
+        };
         VideoPreviewPlayButton.Click += (_, _) =>
         {
             if (Vm?.AudioPreview.CurrentRow is { } r)
                 Vm.Open(r);
         };
+        VideoTranscriptCopyButton.Click += async (_, _) =>
+        {
+            if (Vm?.AudioPreview.VideoTranscriptDisplayText is { Length: > 0 } text && Clipboard is { } cb)
+            {
+                await cb.SetTextAsync(text);
+                if (Vm is { } vm) vm.Status = "Copied video transcript to clipboard.";
+            }
+        };
+        VideoTranscriptPopoutButton.Click += (_, _) => OpenVideoTranscriptPopout();
         SetRadVideoButton.Click += async (_, _) => await PickRadVideoAsync();
         AudioWaveform.ScrubPreview += ratio =>
         {
@@ -305,19 +330,9 @@ public partial class MainWindow : Window
         MenuExportTextures.Click += async (_, _) => await ExportTexturesAsync();
         MenuLoadHashNames.Click += async (_, _) => await LoadHashNamesAsync();
         MenuRadVideoSetup.Click += async (_, _) => await new RadVideoSetupDialog().ShowDialog(this);
-        MenuExportTagPack.Click += async (_, _) => await ExportTagPackAsync();
-        MenuImportTagPack.Click += async (_, _) => await ImportTagPackAsync();
-        MenuClearThumbCache.Click += (_, _) =>
-        {
-            if (Vm is not { } vm) return;
-            int removed = vm.Thumbnails.ClearDiskCache();
-            vm.Status = removed > 0
-                ? $"Cleared thumbnail cache ({removed:N0} cached file(s) removed)."
-                : "Thumbnail cache is already empty.";
-        };
-        MenuKeybindings.Click += async (_, _) => await new KeybindingsDialog().ShowDialog(this);
-        MenuManagePresets.Click += async (_, _) => await new PresetsDialog().ShowDialog(this);
-        MenuChangelog.Click += async (_, _) => await new ChangelogDialog().ShowDialog(this);
+        MenuToolsTagPacks.Click += (_, _) => OpenPreferencesWindow(PreferencesSection.TagPacks);
+        MenuSettingsDirect.Click += (_, _) => OpenPreferencesWindow(PreferencesSection.Appearance);
+        MenuClearThumbCache.Click += (_, _) => ClearThumbnailCache();
         PedExportButton.Click += async (_, _) => await ExportPedAsync();
         CtxOpenWorld.Click += (_, _) => Vm?.OpenInWorld(List.SelectedItem as RowItem);
         PlaceList.DoubleTapped += (_, _) => Vm?.World.LoadSelectedCommand.Execute(null);
@@ -683,8 +698,10 @@ public partial class MainWindow : Window
                 await Clipboard.SetTextAsync(string.Join(Environment.NewLine, names));
         };
         RadioExportStationButton.Click += async (_, _) => await ExportRadioStationWavsAsync();
-        RadioExportMixButton.Click += async (_, _) => await ExportSimulationMixAsync();
         RadioImportCatalogButton.Click += async (_, _) => await ImportRadioCatalogAsync();
+        RadioExportCatalogButton.Click += async (_, _) => await ExportRadioCatalogAsync();
+        RadioSimDebugScrollBottomButton.Click += (_, _) => ScrollRadioDebugLogToBottom();
+        RadioSimDebugLogBox.TextChanged += (_, _) => ScrollRadioDebugLogToBottom();
         RadioStationList.DoubleTapped += (_, _) =>
         {
             if (Vm is { } vm && vm.Radio.CanRenameSelectedBank)
@@ -916,13 +933,14 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (Vm is { } mode && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D5 or Key.D6)
+        if (Vm is { } mode && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D5 or Key.D6 or Key.D7)
         {
             if (e.Key == Key.D1) mode.IsExplorerMode = true;
             else if (e.Key == Key.D2) mode.IsModelsSection = true;
             else if (e.Key == Key.D3) mode.IsTexturesMode = true;
-            else if (e.Key == Key.D4) mode.IsAudioMode = true;
-            else if (e.Key == Key.D5) mode.IsRadioMode = true;
+            else if (e.Key == Key.D4) mode.IsVideoMode = true;
+            else if (e.Key == Key.D5) mode.IsAudioMode = true;
+            else if (e.Key == Key.D6) mode.IsRadioMode = true;
             else mode.IsFavoritesMode = true;
             e.Handled = true;
             return;
@@ -1795,6 +1813,7 @@ public partial class MainWindow : Window
             return vm.Radio.IsSongsMode
                 ? vm.Radio.SelectedSong?.BankRow
                 : (RadioBankList.SelectedItem as RadioBankItem ?? vm.Radio.SelectedBank)?.Row;
+        if (vm.IsVideoMode) return (VideoLibraryList.SelectedItem as VideoLibraryItem ?? vm.Videos.SelectedItem)?.Row;
         if (vm.IsAudioMode) return (AudioLibraryList.SelectedItem as AudioRowItem ?? vm.AudioLibrary.SelectedItem)?.Row;
         if (vm.IsModelsMode) return ModelsList.SelectedItem as RowItem;
         if (vm.IsTexturesMode) return TexturesList.SelectedItem as RowItem ?? vm.Textures.SelectedItem;
@@ -1934,6 +1953,12 @@ public partial class MainWindow : Window
         var settings = TagVisibilitySettings.Shared;
         MenuTagVisibility.Items.Clear();
 
+        var manage = new MenuItem { Header = "_Manage Tag Packs & Labels..." };
+        manage.Click += (_, _) => OpenPreferencesWindow(PreferencesSection.TagPacks);
+        MenuTagVisibility.Items.Add(manage);
+
+        MenuTagVisibility.Items.Add(new Separator());
+
         var showNames = new MenuItem
         {
             Header = "Show Custom _Names",
@@ -1951,31 +1976,162 @@ public partial class MainWindow : Window
         };
         showColors.Click += (_, _) => settings.ShowColorTags = showColors.IsChecked;
         MenuTagVisibility.Items.Add(showColors);
+    }
 
-        MenuTagVisibility.Items.Add(new Separator());
+    private PreferencesWindow? _preferencesWindow;
 
-        var enableAll = new MenuItem { Header = "Enable All Categories" };
-        enableAll.Click += (_, _) => settings.SetAllCategoriesEnabled(true);
-        MenuTagVisibility.Items.Add(enableAll);
+    private void ClearThumbnailCache()
+    {
+        if (Vm is not { } vm) return;
+        int removed = vm.Thumbnails.ClearDiskCache();
+        vm.Status = removed > 0
+            ? $"Cleared thumbnail cache ({removed:N0} cached file(s) removed)."
+            : "Thumbnail cache is already empty.";
+    }
 
-        var disableAll = new MenuItem { Header = "Disable All Categories" };
-        disableAll.Click += (_, _) => settings.SetAllCategoriesEnabled(false);
-        MenuTagVisibility.Items.Add(disableAll);
-
-        MenuTagVisibility.Items.Add(new Separator());
-
-        foreach (var (key, label) in TagVisibilitySettings.AllCategoryOptions)
+    private void OpenPreferencesWindow(PreferencesSection section = PreferencesSection.Appearance)
+    {
+        if (Vm is not { } vm) return;
+        if (_preferencesWindow is { IsVisible: true } existing)
         {
-            var catKey = key;
-            var mi = new MenuItem
-            {
-                Header = label,
-                ToggleType = MenuItemToggleType.CheckBox,
-                IsChecked = settings.IsCategoryEnabled(catKey),
-            };
-            mi.Click += (_, _) => settings.SetCategoryEnabled(catKey, mi.IsChecked);
-            MenuTagVisibility.Items.Add(mi);
+            existing.SelectSection(section);
+            existing.Activate();
+            return;
         }
+        var callbacks = new PreferencesCallbacks(
+            ImportTagPackAsync: () => ImportTagPackAsync(),
+            ExportTagPackAsync: () => ExportTagPackAsync(),
+            LoadHashNamesAsync: () => LoadHashNamesAsync(),
+            SetupRadVideoAsync: async () => await new RadVideoSetupDialog().ShowDialog(this),
+            ClearThumbCache: ClearThumbnailCache,
+            OpenPresetsEditorAsync: async () => await new PresetsDialog().ShowDialog(this),
+            OpenChangelogAsync: async () => await new ChangelogDialog().ShowDialog(this));
+
+        var win = new PreferencesWindow(vm, callbacks, section);
+        win.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_preferencesWindow, win))
+                _preferencesWindow = null;
+        };
+        _preferencesWindow = win;
+        win.Show(this);
+    }
+
+    private Window? _transcriptPopoutWindow;
+
+    private void OpenVideoTranscriptPopout()
+    {
+        if (Vm is not { } vm) return;
+        if (_transcriptPopoutWindow is { IsVisible: true } existing)
+        {
+            existing.Activate();
+            return;
+        }
+
+        var ap = vm.AudioPreview;
+
+        var titleText = new TextBlock
+        {
+            FontSize = 14,
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
+        };
+        titleText.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.Title)));
+
+        var badgeText = new TextBlock
+        {
+            FontSize = 11,
+            TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
+        };
+        badgeText.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.VideoTranscriptBadge)));
+
+        var keywordsText = new TextBlock
+        {
+            FontSize = 11,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Opacity = 0.78,
+        };
+        keywordsText.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.VideoTranscriptKeywords)));
+
+        var langBtn = new Button
+        {
+            Height = 24,
+            Padding = new Avalonia.Thickness(8, 0),
+            FontSize = 11,
+            Command = ap.ToggleOriginalTranscriptCommand,
+        };
+        langBtn.Classes.Add("compact");
+        langBtn.Bind(Button.ContentProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.OriginalTranscriptButtonText)));
+        langBtn.Bind(Avalonia.Visual.IsVisibleProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.HasVideoTranscriptTranslation)));
+
+        var copyBtn = new Button
+        {
+            Content = "Copy",
+            Height = 24,
+            Padding = new Avalonia.Thickness(10, 0),
+            FontSize = 11,
+        };
+        copyBtn.Classes.Add("compact");
+        copyBtn.Click += async (_, _) =>
+        {
+            if (ap.VideoTranscriptDisplayText is { Length: > 0 } text && Clipboard is { } cb)
+            {
+                await cb.SetTextAsync(text);
+                vm.Status = "Copied video transcript to clipboard.";
+            }
+        };
+
+        var headerRow = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"),
+            ColumnSpacing = 6,
+        };
+        headerRow.Children.Add(titleText);
+        Grid.SetColumn(langBtn, 1);
+        headerRow.Children.Add(langBtn);
+        Grid.SetColumn(copyBtn, 2);
+        headerRow.Children.Add(copyBtn);
+
+        var headerStack = new StackPanel { Spacing = 4, Margin = new Avalonia.Thickness(0, 0, 0, 10) };
+        headerStack.Children.Add(headerRow);
+        headerStack.Children.Add(badgeText);
+        headerStack.Children.Add(keywordsText);
+        DockPanel.SetDock(headerStack, Dock.Top);
+
+        var transcriptBox = new TextBox
+        {
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            FontSize = 13,
+            BorderThickness = new Avalonia.Thickness(1),
+            Padding = new Avalonia.Thickness(10, 8),
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(transcriptBox, Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
+        transcriptBox.Bind(TextBox.TextProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.VideoTranscriptDisplayText)));
+
+        var rootDock = new DockPanel { Margin = new Avalonia.Thickness(14) };
+        rootDock.Children.Add(headerStack);
+        rootDock.Children.Add(transcriptBox);
+
+        var win = new Window
+        {
+            Title = "Video Transcript",
+            Width = 540,
+            Height = 580,
+            MinWidth = 360,
+            MinHeight = 300,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            DataContext = ap,
+            Content = rootDock,
+        };
+        win.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_transcriptPopoutWindow, win))
+                _transcriptPopoutWindow = null;
+        };
+        _transcriptPopoutWindow = win;
+        win.Show(this);
     }
 
     private async Task ExportTagPackAsync()
@@ -2057,6 +2213,34 @@ public partial class MainWindow : Window
         var dlg = TagPackDialog.ForImport(pack, Path.GetFileName(path));
         var opts = await dlg.ShowDialog<TagPackImportOptions?>(this);
         if (opts is null) return;
+
+        if (opts.LoadAsTogglePack)
+        {
+            var installed = TagPackOverlayStore.Shared.InstallPack(
+                pack,
+                Path.GetFileName(path),
+                opts.ImportLabels,
+                opts.ImportColors,
+                opts.ImportNotes,
+                opts.ImportTranscripts);
+
+            int pCount = 0;
+            if (opts.ImportPresets && pack.Presets is { Count: > 0 })
+            {
+                (_, _, _, pCount) = TagPackService.ApplyImport(
+                    pack,
+                    vm.FavoritesStore,
+                    PresetStore.Shared,
+                    overwriteExisting: false,
+                    importLabels: false,
+                    importColors: false,
+                    importNotes: false,
+                    importPresets: true);
+            }
+
+            vm.Status = $"Loaded tag pack '{installed.Name}' ({installed.LabelCount} labels, {installed.ColorCount} colors, {installed.NoteCount} notes, {installed.TranscriptCount} transcripts, {pCount} presets).";
+            return;
+        }
 
         var (l, c, n, p) = TagPackService.ApplyImport(
             pack,
@@ -2305,6 +2489,51 @@ public partial class MainWindow : Window
         {
             vm.Status = $"Could not import radio catalog: {ex.Message}";
         }
+    }
+
+    private void ScrollRadioDebugLogToBottom()
+    {
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (RadioSimDebugLogBox.Text is { Length: > 0 } txt)
+                RadioSimDebugLogBox.CaretIndex = txt.Length;
+        }, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private async Task ExportRadioCatalogAsync()
+    {
+        if (Vm is not { } vm) return;
+        string src = RadioCatalogStore.UserCatalogPath;
+        if (!File.Exists(src))
+        {
+            vm.Status = "No local radio_catalog.json found to export.";
+            return;
+        }
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export Radio Catalog JSON",
+            SuggestedFileName = "radio_catalog.json",
+            DefaultExtension = "json",
+            FileTypeChoices = [new FilePickerFileType("JSON Radio Catalog") { Patterns = ["*.json"] }],
+        });
+        if (file?.TryGetLocalPath() is not { } dest) return;
+        File.Copy(src, dest, overwrite: true);
+        vm.Status = $"Exported radio catalog to {dest}";
+    }
+
+    private async Task ExportRadioRuleGraphAsync()
+    {
+        if (Vm is not { Radio.CanExportRuleGraph: true } vm) return;
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export Native Radio Rule Graph JSON",
+            SuggestedFileName = "radio_rule_graph.json",
+            DefaultExtension = "json",
+            FileTypeChoices = [new FilePickerFileType("JSON") { Patterns = ["*.json"] }],
+        });
+        if (file?.TryGetLocalPath() is not { } dest) return;
+        await File.WriteAllTextAsync(dest, vm.Radio.ExportRuleGraphJson());
+        vm.Status = $"Exported native radio rule graph to {dest}";
     }
 
     private async Task ExportAudioPreviewWavAsync()

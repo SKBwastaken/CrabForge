@@ -1,5 +1,7 @@
 # CrabForge
 
+**Discord:** [discord.gg/9R5S44kSKE](https://discord.gg/9R5S44kSKE)
+
 Independent open-source research, visualization, and extraction toolkit for next-generation RAGE engine archives (`RPF9` archives and `TTPF` texture stores). GUI + CLI, Windows x64 and Linux x64.
 
 > **Disclaimer:** This repository contains **source code only**. It contains **no copyrighted game files, game assets, encryption keys, or proprietary third-party binaries**. All tests use synthetic data. Users are solely responsible for ensuring they only inspect lawfully accessible local files.
@@ -11,6 +13,8 @@ This edition combines the latest upstream viewer/assembler improvements with res
 - **[nullbrik/RageForge](https://github.com/nullbrik/RageForge) (`v0.7.271126`)** — Upstream base: RPF9 carving & TTPF decoding core, 3D World streaming viewer, 3D Peds character/animal assembler, Xbox BCPack BC1 support, RDNA2 shader disassembler, unit test suite, and safe browser-only update check.
 - **[Ahmet-Dedeler/bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs)** — Clean-room BCPack BC7 block rebuild and constant tables (MIT OR Apache-2.0), used for full-size BC7 textures stored in Xbox BCPack chunks.
 - **[zsy-miao/RageForge](https://github.com/zsy-miao/RageForge) (`v0.4.1`)** — Restored export & extraction layer: `Png` writer, `GltfExport` (`.glb`), `SceneExport`, `AwcDecoder.WriteWav`, GUI raw/batch texture export, and CLI export commands (`export`, `export-all`, `export-area`, `ttpf dump`, `ttpf dump-all`).
+- **[HolyRoses/gta6-explorer](https://github.com/HolyRoses/gta6-explorer) (MIT)** — BCPack BC3/BC4/BC5 codec constant tables & block reference (`Bc345.json`, `BcPackBc345.cs`); feature inspiration for PSIN `.pso` metadata inspection and Radio Rule Graph inspection.
+- **[holdmysocks/SixNG](https://github.com/holdmysocks/SixNG)** — Feature inspiration for Ped clothing tint-palette & fabric baking (`PedFabricBaker.cs`, implemented clean-room in C#).
 
 ## Features
 

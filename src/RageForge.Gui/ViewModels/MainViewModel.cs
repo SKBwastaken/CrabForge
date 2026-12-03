@@ -68,6 +68,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         Peds = new PedsViewModel(() => FolderPath, () => _all, GetCatalogAsync, s => Status = s);
         Models = new ModelsViewModel(() => _all, AnnotateFavorite, s => Status = s);
         Textures = new TexturesViewModel(() => FolderPath, () => _all, () => _stores, AnnotateFavorite, s => Status = s);
+        Videos = new VideoLibraryViewModel(() => _all, FavoritesStore, TagVisibility);
         AudioLibrary = new AudioLibraryViewModel(FavoritesStore, () => FolderPath, () => _all, s => Status = s);
         Radio = new RadioViewModel(FavoritesStore, () => FolderPath, () => _all, s => Status = s, RadioCatalogStore.Get());
         Favorites = new FavoritesViewModel(FavoritesStore, () => FolderPath, () => _all, () => _stores);
@@ -108,6 +109,15 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
                     SelectPreviewSongTrack(_pendingSongStreamId);
                     _pendingSongStreamId = 0;
                 }
+            }
+        };
+        Videos.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(VideoLibraryViewModel.SelectedItem)
+                && IsVideoMode
+                && Videos.SelectedItem is { } vitem)
+            {
+                UpdatePreviewForRow(vitem.Row);
             }
         };
         AudioLibrary.PropertyChanged += (_, e) =>
@@ -318,6 +328,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     public TexturesViewModel Textures { get; }
 
+    public VideoLibraryViewModel Videos { get; }
+
     public AudioLibraryViewModel AudioLibrary { get; }
 
     public RadioViewModel Radio { get; }
@@ -348,6 +360,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane), nameof(ShowModelPreviewPane), nameof(ShowPreviewPane))]
+    private bool _isVideoMode;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane), nameof(ShowModelPreviewPane), nameof(ShowPreviewPane))]
     private bool _isAudioMode;
 
     [ObservableProperty]
@@ -358,7 +374,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(IsExplorerMode), nameof(ShowAudioPreviewPane), nameof(ShowModelPreviewPane), nameof(ShowPreviewPane))]
     private bool _isFavoritesMode;
 
-    public bool ShowAudioPreviewPane => AudioPreview.IsOpen && (IsExplorerMode || IsAudioMode || IsRadioMode);
+    public bool ShowAudioPreviewPane => AudioPreview.IsOpen && (IsExplorerMode || IsVideoMode || IsAudioMode || IsRadioMode);
     public bool ShowModelPreviewPane => ModelPreview.IsOpen && (IsExplorerMode || IsModelsMode || IsFavoritesMode);
     public bool ShowPreviewPane => ShowAudioPreviewPane || ShowModelPreviewPane;
 
@@ -384,7 +400,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     public bool IsExplorerMode
     {
-        get => !IsWorldMode && !IsPedsMode && !IsModelsMode && !IsTexturesMode && !IsAudioMode && !IsRadioMode && !IsFavoritesMode;
+        get => !IsWorldMode && !IsPedsMode && !IsModelsMode && !IsTexturesMode && !IsVideoMode && !IsAudioMode && !IsRadioMode && !IsFavoritesMode;
         set
         {
             if (!value)
@@ -396,6 +412,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             IsPedsMode = false;
             IsModelsMode = false;
             IsTexturesMode = false;
+            IsVideoMode = false;
             IsAudioMode = false;
             IsRadioMode = false;
             IsFavoritesMode = false;
@@ -417,6 +434,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IsPedsMode = false;
         IsModelsMode = false;
         IsTexturesMode = false;
+        IsVideoMode = false;
         IsAudioMode = false;
         IsRadioMode = false;
         IsFavoritesMode = false;
@@ -430,6 +448,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IsWorldMode = false;
         IsModelsMode = false;
         IsTexturesMode = false;
+        IsVideoMode = false;
         IsAudioMode = false;
         IsRadioMode = false;
         IsFavoritesMode = false;
@@ -444,6 +463,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IsWorldMode = false;
         IsPedsMode = false;
         IsTexturesMode = false;
+        IsVideoMode = false;
         IsAudioMode = false;
         IsRadioMode = false;
         IsFavoritesMode = false;
@@ -457,10 +477,27 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IsWorldMode = false;
         IsPedsMode = false;
         IsModelsMode = false;
+        IsVideoMode = false;
         IsAudioMode = false;
         IsRadioMode = false;
         IsFavoritesMode = false;
         Textures.Activate();
+        NotifyPreviewPaneVisibility();
+    }
+
+    partial void OnIsVideoModeChanged(bool value)
+    {
+        if (!value) return;
+        IsWorldMode = false;
+        IsPedsMode = false;
+        IsModelsMode = false;
+        IsTexturesMode = false;
+        IsAudioMode = false;
+        IsRadioMode = false;
+        IsFavoritesMode = false;
+        Videos.Activate();
+        if (Videos.SelectedItem is { } vitem)
+            AudioPreview.LoadRow(vitem.Row);
         NotifyPreviewPaneVisibility();
     }
 
@@ -471,6 +508,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IsPedsMode = false;
         IsModelsMode = false;
         IsTexturesMode = false;
+        IsVideoMode = false;
         IsRadioMode = false;
         IsFavoritesMode = false;
         AudioLibrary.Activate();
@@ -491,6 +529,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IsPedsMode = false;
         IsModelsMode = false;
         IsTexturesMode = false;
+        IsVideoMode = false;
         IsAudioMode = false;
         IsFavoritesMode = false;
         Radio.Activate();
@@ -506,6 +545,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IsPedsMode = false;
         IsModelsMode = false;
         IsTexturesMode = false;
+        IsVideoMode = false;
         IsAudioMode = false;
         IsRadioMode = false;
         Favorites.Refresh();
@@ -880,6 +920,34 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         catch (IOException)
         {
         }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(
+        nameof(IsAccentBlue), nameof(IsAccentCoral), nameof(IsAccentEmerald), nameof(IsAccentViolet),
+        nameof(IsAccentAmber), nameof(IsAccentTeal), nameof(IsAccentPink), nameof(IsAccentCyan), nameof(IsAccentGaming))]
+    private string _accentColorHex = App.LoadSavedAccentHex();
+
+    public bool IsAccentBlue => AccentColorHex.Equals("#3B82F6", StringComparison.OrdinalIgnoreCase);
+    public bool IsAccentCoral => AccentColorHex.Equals("#EF4444", StringComparison.OrdinalIgnoreCase);
+    public bool IsAccentEmerald => AccentColorHex.Equals("#10B981", StringComparison.OrdinalIgnoreCase);
+    public bool IsAccentViolet => AccentColorHex.Equals("#8B5CF6", StringComparison.OrdinalIgnoreCase);
+    public bool IsAccentAmber => AccentColorHex.Equals("#F59E0B", StringComparison.OrdinalIgnoreCase);
+    public bool IsAccentTeal => AccentColorHex.Equals("#14B8A6", StringComparison.OrdinalIgnoreCase);
+    public bool IsAccentPink => AccentColorHex.Equals("#EC4899", StringComparison.OrdinalIgnoreCase);
+    public bool IsAccentCyan => AccentColorHex.Equals("#06B6D4", StringComparison.OrdinalIgnoreCase);
+    public bool IsAccentGaming => AccentColorHex.Equals(App.GamingAccentKey, StringComparison.OrdinalIgnoreCase);
+
+    [RelayCommand]
+    private void SetAccentColor(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex))
+            return;
+        string trimmed = hex.Trim().ToUpperInvariant();
+        if (trimmed != App.GamingAccentKey && !Avalonia.Media.Color.TryParse(trimmed, out _))
+            return;
+        AccentColorHex = trimmed;
+        App.ApplyAccentColor(AccentColorHex, persist: true);
     }
 
     partial void OnIsGalleryViewChanged(bool value)
@@ -1736,8 +1804,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
         _stores = catalog is not null ? [.. catalog.Stores] : [];
         Textures.Invalidate();
+        Videos.Invalidate();
         if (IsTexturesMode)
             Textures.Activate();
+        if (IsVideoMode)
+            Videos.Activate();
         _folderDirs = skeleton.FolderDirs;
         _archiveNodes.AddRange(skeleton.ArchiveNodes);
         _archivesRoot.Count = _archiveNodes.Count;
@@ -1996,8 +2067,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
         _stores = [.. catalog.Stores];
         Textures.Invalidate();
+        Videos.Invalidate();
         if (IsTexturesMode)
             Textures.Activate();
+        if (IsVideoMode)
+            Videos.Activate();
         if (merge.AffectedParents.Count == 0)
             return;
 
@@ -2413,7 +2487,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         CanGoForward = _forward.Count > 0;
     }
 
-    [RelayCommand(CanExecute = nameof(CanGoBack))]
+    [RelayCommand]
     private void Back()
     {
         if (_back.Count == 0 || CurrentNode is null) return;
@@ -2421,7 +2495,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         Navigate(_back.Pop(), record: false);
     }
 
-    [RelayCommand(CanExecute = nameof(CanGoForward))]
+    [RelayCommand]
     private void Forward()
     {
         if (_forward.Count == 0 || CurrentNode is null) return;

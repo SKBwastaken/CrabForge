@@ -21,12 +21,15 @@ public sealed record RadioSimClip(
     double DurationSeconds,
     AwcMarkerTrack? Markers = null,
     string? ForSong = null,
-    string? Artist = null);
+    string? Artist = null,
+    string? ForSongPosition = null);
 
 public sealed class RadioSimOptions
 {
     public double TargetDurationSeconds { get; set; } = 900;
     public double CrossfadeSeconds { get; set; } = 2.5;
+    public double IntroOverlapSeconds { get; set; } = 3.8;
+    public double OutroOverlapSeconds { get; set; } = 2.8;
     public int HostEveryNSongs { get; set; } = 2;
     public int IdentEveryNSongs { get; set; } = 3;
     public int AdEveryNSongs { get; set; } = 5;
@@ -34,6 +37,8 @@ public sealed class RadioSimOptions
     public float MusicDuckGain { get; set; } = 0.38f;
     public double DuckFadeSeconds { get; set; } = 0.35;
     public int HistorySize { get; set; } = 8;
+    public bool AlwaysStartWithIntro { get; set; }
+    public string? PreferredFirstSongTitle { get; set; }
     public int? Seed { get; set; }
 }
 
@@ -117,13 +122,37 @@ public static class RadioMixPlanner
         double cursor = 0;
         bool firstSong = true;
         bool separatorSinceSong = false;
+        bool lastWasStinger = false;
+        double lastStingerDuration = 0;
         int songsSinceHost = options.HostEveryNSongs > 0 ? options.HostEveryNSongs - 1 : 0;
         int songsSinceIdent = 0, songsSinceAd = 0, songsSinceNews = 0;
         int guard = 0;
 
         while (cursor < options.TargetDurationSeconds && guard++ < 10_000)
         {
-            var song = Pick(songPool, random, history);
+            RadioSimClip? song;
+            if (firstSong && !string.IsNullOrWhiteSpace(options.PreferredFirstSongTitle))
+            {
+                song = songPool.FirstOrDefault(s =>
+                    s.Label.Equals(options.PreferredFirstSongTitle, StringComparison.OrdinalIgnoreCase))
+                    ?? songPool.FirstOrDefault(s =>
+                        s.Label.Contains(options.PreferredFirstSongTitle, StringComparison.OrdinalIgnoreCase))
+                    ?? Pick(songPool, random, history);
+                if (song is not null)
+                    history.Add(RadioSimClipKind.Song, song.Id);
+            }
+            else if (firstSong && options.AlwaysStartWithIntro && hostPool.Count > 0)
+            {
+                var introAndOutro = songPool.Where(s => HasTargetedIntro(hostPool, s) && HasTargetedOutro(hostPool, s)).ToList();
+                var introBacked = introAndOutro.Count > 0
+                    ? introAndOutro
+                    : songPool.Where(s => HasTargetedIntro(hostPool, s)).ToList();
+                song = introBacked.Count > 0 ? Pick(introBacked, random, history) : Pick(songPool, random, history);
+            }
+            else
+            {
+                song = Pick(songPool, random, history);
+            }
             if (song is null) break;
             if (song.Markers is null && markerProvider is not null)
                 song = song with { Markers = markerProvider(song) };
@@ -134,32 +163,53 @@ public static class RadioMixPlanner
             songsSinceNews++;
 
             RadioSimClip? host = null;
-            bool scheduleHost = hostPool.Count > 0 && options.HostEveryNSongs > 0
-                && songsSinceHost >= options.HostEveryNSongs;
+            bool hasSongIntro = hostPool.Count > 0 && HasTargetedIntro(hostPool, song);
+            bool scheduleHost = hostPool.Count > 0 && (
+                hasSongIntro
+                || (identPool.Count == 0 && (
+                    (firstSong && options.AlwaysStartWithIntro)
+                    || (options.HostEveryNSongs > 0 && songsSinceHost >= options.HostEveryNSongs))));
             if (scheduleHost)
             {
                 host = PickHostForSong(hostPool, song, random, history);
                 songsSinceHost = 0;
             }
 
-            bool hasMarkerWindow = host is not null && HasMarkerWindow(song);
+            bool leadInBeforeSong = host is not null && (options.AlwaysStartWithIntro || !string.IsNullOrWhiteSpace(host.ForSong));
+            bool hasMarkerWindow = host is not null && !leadInBeforeSong && HasMarkerWindow(song);
             double songStart = cursor;
             double crossfade = Math.Min(options.CrossfadeSeconds, song.DurationSeconds / 4.0);
+
+            if (host is null && !lastWasStinger && identPool.Count > 0
+                && (!firstSong || options.AlwaysStartWithIntro))
+            {
+                var leadInStinger = Pick(identPool, random, history);
+                if (leadInStinger is not null)
+                {
+                    AddSeparator(events, leadInStinger, ref cursor);
+                    lastWasStinger = true;
+                    lastStingerDuration = leadInStinger.DurationSeconds;
+                }
+            }
 
             if (host is not null && !hasMarkerWindow)
             {
                 double hostStart = cursor;
                 double hostEnd = hostStart + host.DurationSeconds;
-                double hostFade = Math.Min(options.DuckFadeSeconds, host.DurationSeconds / 4.0);
                 events.Add(new RadioBroadcastEvent(
                     hostStart,
                     hostEnd,
                     host,
-                    hostFade,
-                    hostFade,
+                    FadeInSeconds: 0.01,
+                    FadeOutSeconds: 0.01,
                     DucksMusic: true));
-                double leadInOverlap = Math.Min(1.2, Math.Min(host.DurationSeconds * 0.35, song.DurationSeconds * 0.25));
-                songStart = Math.Max(hostStart, hostEnd - leadInOverlap);
+                double leadInOverlap = Math.Min(options.IntroOverlapSeconds, Math.Min(host.DurationSeconds * 0.65, song.DurationSeconds * 0.25));
+                songStart = Math.Max(hostStart + Math.Min(0.5, host.DurationSeconds * 0.2), hostEnd - leadInOverlap);
+            }
+            else if (lastWasStinger)
+            {
+                double stingerOverlap = Math.Min(1.2, Math.Min(lastStingerDuration * 0.30, song.DurationSeconds * 0.15));
+                songStart = Math.Max(0, cursor - stingerOverlap);
             }
             else if (!firstSong && !separatorSinceSong)
             {
@@ -177,6 +227,8 @@ public static class RadioMixPlanner
             cursor = Math.Max(cursor, songEnd);
             firstSong = false;
             separatorSinceSong = false;
+            lastWasStinger = false;
+            lastStingerDuration = 0;
 
             if (host is not null && hasMarkerWindow)
             {
@@ -193,26 +245,47 @@ public static class RadioMixPlanner
                 cursor = Math.Max(cursor, hostEnd);
             }
 
-            if (identPool.Count > 0 && options.IdentEveryNSongs > 0
+            if (PickOutroForSong(hostPool, song, random, history) is { } outro)
+            {
+                double outroOverlap = Math.Min(options.OutroOverlapSeconds, Math.Min(outro.DurationSeconds * 0.60, song.DurationSeconds * 0.20));
+                double outroStart = Math.Max(songStart, songEnd - outroOverlap);
+                double outroEnd = outroStart + outro.DurationSeconds;
+                events.Add(new RadioBroadcastEvent(
+                    outroStart,
+                    outroEnd,
+                    outro,
+                    FadeInSeconds: 0.01,
+                    FadeOutSeconds: 0.01,
+                    DucksMusic: true));
+                cursor = Math.Max(cursor, outroEnd);
+                separatorSinceSong = true;
+            }
+
+            if (!separatorSinceSong && identPool.Count > 0 && options.IdentEveryNSongs > 0
                 && songsSinceIdent >= options.IdentEveryNSongs)
             {
                 var ident = Pick(identPool, random, history);
                 if (ident is not null)
                 {
-                    AddSeparator(events, ident, ref cursor, options);
+                    AddSeparator(events, ident, ref cursor);
                     separatorSinceSong = true;
+                    lastWasStinger = true;
+                    lastStingerDuration = ident.DurationSeconds;
                 }
                 songsSinceIdent = 0;
             }
 
+            bool adOrNewsPlayed = false;
             if (adPool.Count > 0 && options.AdEveryNSongs > 0
                 && songsSinceAd >= options.AdEveryNSongs)
             {
                 var ad = Pick(adPool, random, history);
                 if (ad is not null)
                 {
-                    AddSeparator(events, ad, ref cursor, options);
+                    AddSeparator(events, ad, ref cursor);
                     separatorSinceSong = true;
+                    lastWasStinger = false;
+                    adOrNewsPlayed = true;
                 }
                 songsSinceAd = 0;
             }
@@ -223,10 +296,24 @@ public static class RadioMixPlanner
                 var item = Pick(newsPool, random, history);
                 if (item is not null)
                 {
-                    AddSeparator(events, item, ref cursor, options);
+                    AddSeparator(events, item, ref cursor);
                     separatorSinceSong = true;
+                    lastWasStinger = false;
+                    adOrNewsPlayed = true;
                 }
                 songsSinceNews = 0;
+            }
+
+            if (adOrNewsPlayed && identPool.Count > 0)
+            {
+                var postAdStinger = Pick(identPool, random, history);
+                if (postAdStinger is not null)
+                {
+                    AddSeparator(events, postAdStinger, ref cursor);
+                    separatorSinceSong = true;
+                    lastWasStinger = true;
+                    lastStingerDuration = postAdStinger.DurationSeconds;
+                }
             }
         }
 
@@ -252,20 +339,18 @@ public static class RadioMixPlanner
         {
             var clip = Pick(pool, random, history);
             if (clip is null) break;
-            AddSeparator(events, clip, ref cursor, options);
+            AddSeparator(events, clip, ref cursor);
         }
     }
 
     private static void AddSeparator(
         List<RadioBroadcastEvent> events,
         RadioSimClip clip,
-        ref double cursor,
-        RadioSimOptions options)
+        ref double cursor)
     {
         double start = cursor;
         double end = start + clip.DurationSeconds;
-        double fade = Math.Min(options.CrossfadeSeconds, clip.DurationSeconds / 4.0);
-        events.Add(new RadioBroadcastEvent(start, end, clip, fade, fade, DucksMusic: false));
+        events.Add(new RadioBroadcastEvent(start, end, clip, FadeInSeconds: 0.01, FadeOutSeconds: 0.01, DucksMusic: false));
         cursor = Math.Max(cursor, end);
     }
 
@@ -317,6 +402,26 @@ public static class RadioMixPlanner
         return (songStart + s, songStart + e);
     }
 
+    private static bool IsOutroClip(RadioSimClip host) =>
+        string.Equals(host.ForSongPosition, "outro", StringComparison.OrdinalIgnoreCase);
+
+    private static bool HasTargetedIntro(IReadOnlyList<RadioSimClip> hostPool, RadioSimClip song) =>
+        hostPool.Any(h => !IsOutroClip(h) && MatchesForSong(h, song));
+
+    private static bool HasTargetedOutro(IReadOnlyList<RadioSimClip> hostPool, RadioSimClip song) =>
+        hostPool.Any(h => IsOutroClip(h) && MatchesForSong(h, song));
+
+    private static RadioSimClip? PickOutroForSong(
+        IReadOnlyList<RadioSimClip> hostPool,
+        RadioSimClip song,
+        Random random,
+        RadioSimHistory history)
+    {
+        if (hostPool.Count == 0) return null;
+        var outros = hostPool.Where(h => IsOutroClip(h) && MatchesForSong(h, song)).ToList();
+        return outros.Count > 0 ? Pick(outros, random, history) : null;
+    }
+
     private static RadioSimClip? PickHostForSong(
         IReadOnlyList<RadioSimClip> hostPool,
         RadioSimClip song,
@@ -324,25 +429,52 @@ public static class RadioMixPlanner
         RadioSimHistory history)
     {
         if (hostPool.Count == 0) return null;
-        var targeted = hostPool.Where(h => MatchesForSong(h, song)).ToList();
+        var targeted = hostPool.Where(h => !IsOutroClip(h) && MatchesForSong(h, song)).ToList();
         if (targeted.Count > 0)
             return Pick(targeted, random, history);
 
         // A song-tagged host line must never leak into an unrelated song.
         // If no generic host line is available, skip host talkover entirely.
-        var generic = hostPool.Where(h => string.IsNullOrWhiteSpace(h.ForSong)).ToList();
+        var generic = hostPool.Where(h => string.IsNullOrWhiteSpace(h.ForSong) && !IsOutroClip(h)).ToList();
         if (generic.Count == 0)
             return null;
         return Pick(generic, random, history);
     }
 
-    private static bool MatchesForSong(RadioSimClip host, RadioSimClip song)
+    public static bool MatchesForSong(RadioSimClip host, RadioSimClip song)
     {
         if (string.IsNullOrWhiteSpace(host.ForSong))
             return false;
 
+        // If both sides carry an artist name, they must be compatible so e.g.
+        // "Camila Cabello - Sweet Like Candy" never matches "Mandy Moore - Candy".
+        if (!string.IsNullOrWhiteSpace(host.Artist) && !string.IsNullOrWhiteSpace(song.Artist)
+            && !ArtistsCompatible(host.Artist, song.Artist))
+        {
+            return false;
+        }
+
         return MatchesSongText(song.Label, host.ForSong)
             || MatchesSongText(song.Artist, host.ForSong);
+    }
+
+    private static bool ArtistsCompatible(string hostArtist, string songArtist)
+    {
+        string a = NormalizeMatchText(hostArtist);
+        string b = NormalizeMatchText(songArtist);
+        if (a.Length == 0 || b.Length == 0)
+            return true;
+        if (a.Equals(b, StringComparison.Ordinal) || a.Contains(b, StringComparison.Ordinal) || b.Contains(a, StringComparison.Ordinal))
+            return true;
+
+        var tokensA = a.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var tokensB = new HashSet<string>(b.Split(' ', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+        foreach (string token in tokensA)
+        {
+            if (token.Length >= 3 && tokensB.Contains(token))
+                return true;
+        }
+        return false;
     }
 
     private static bool MatchesSongText(string? songText, string forSong)
@@ -350,14 +482,68 @@ public static class RadioMixPlanner
         if (string.IsNullOrWhiteSpace(songText))
             return false;
 
-        string text = songText.Trim();
-        string target = forSong.Trim();
+        string text = NormalizeMatchText(songText);
+        string target = NormalizeMatchText(forSong);
         if (text.Length == 0 || target.Length == 0)
             return false;
 
-        return text.Equals(target, StringComparison.OrdinalIgnoreCase)
-            || text.Contains(target, StringComparison.OrdinalIgnoreCase)
-            || target.Contains(text, StringComparison.OrdinalIgnoreCase);
+        if (text.Equals(target, StringComparison.Ordinal))
+            return true;
+
+        string textBase = NormalizeMatchText(StripParenthetical(songText));
+        string targetBase = NormalizeMatchText(StripParenthetical(forSong));
+        if (textBase.Length > 0 && targetBase.Length > 0 && textBase.Equals(targetBase, StringComparison.Ordinal))
+            return true;
+
+        // Allow substring matching only for longer titles on whole-word boundaries
+        // so short titles like "Candy" never match "Sweet Like Candy".
+        if (text.Length >= 10 && ContainsWholePhrase(target, text))
+            return true;
+        if (target.Length >= 10 && ContainsWholePhrase(text, target))
+            return true;
+
+        return false;
+    }
+
+    private static string StripParenthetical(string value)
+    {
+        int idx = value.IndexOf('(');
+        return idx > 0 ? value[..idx].Trim() : value;
+    }
+
+    private static string NormalizeMatchText(string value)
+    {
+        var sb = new System.Text.StringBuilder(value.Length);
+        bool prevSpace = true;
+        foreach (char ch in value)
+        {
+            if (char.IsLetterOrDigit(ch))
+            {
+                sb.Append(char.ToLowerInvariant(ch));
+                prevSpace = false;
+            }
+            else if (!prevSpace)
+            {
+                sb.Append(' ');
+                prevSpace = true;
+            }
+        }
+        return sb.ToString().Trim();
+    }
+
+    private static bool ContainsWholePhrase(string haystack, string needle)
+    {
+        int idx = haystack.IndexOf(needle, StringComparison.Ordinal);
+        while (idx >= 0)
+        {
+            bool leftOk = idx == 0 || haystack[idx - 1] == ' ';
+            int end = idx + needle.Length;
+            bool rightOk = end == haystack.Length || haystack[end] == ' ';
+            if (leftOk && rightOk)
+                return true;
+            idx = haystack.IndexOf(needle, idx + 1, StringComparison.Ordinal);
+        }
+        return false;
     }
 
     private static RadioSimClip? Pick(

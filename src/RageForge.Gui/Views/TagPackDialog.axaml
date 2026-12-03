@@ -21,6 +21,7 @@
                     <CheckBox Name="ChkLabels" Content="Custom Labels" IsChecked="True" />
                     <CheckBox Name="ChkColors" Content="Color Tags" IsChecked="True" />
                     <CheckBox Name="ChkNotes" Content="Folder Notes" IsChecked="True" />
+                    <CheckBox Name="ChkTranscripts" Content="Video Transcripts" IsChecked="True" IsVisible="False" />
                     <CheckBox Name="ChkPresets" Content="Rename &amp; Color Presets (with keybinds)" IsChecked="True" />
                 </StackPanel>
             </Border>
@@ -42,9 +43,12 @@
             <Border Name="MergePanel" IsVisible="False" Background="{DynamicResource RfCard}"
                     BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" CornerRadius="6" Padding="12">
                 <StackPanel Spacing="6">
-                    <TextBlock Text="Conflict Handling" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource RfSubtle}" />
-                    <RadioButton Name="RbMerge" GroupName="ConflictMode" Content="Merge (keep my existing tags)" IsChecked="True" />
-                    <RadioButton Name="RbOverwrite" GroupName="ConflictMode" Content="Overwrite existing tags with imported values" />
+                    <TextBlock Text="Import Mode" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource RfSubtle}" />
+                    <CheckBox Name="ChkLoadAsTogglePack" Content="Load as toggleable Tag Pack (on/off in View > Custom Tags)" IsChecked="True" />
+                    <StackPanel Name="ConflictRadiosPanel" Spacing="4" Margin="20,2,0,0">
+                        <RadioButton Name="RbMerge" GroupName="ConflictMode" Content="Merge permanently (keep my existing tags)" IsChecked="True" />
+                        <RadioButton Name="RbOverwrite" GroupName="ConflictMode" Content="Merge permanently (overwrite existing tags)" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

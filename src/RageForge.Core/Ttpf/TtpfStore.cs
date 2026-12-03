@@ -135,6 +135,9 @@ public sealed class TtpfStore
                 byte[]? blocks = codec switch
                 {
                     BcPack.CodecBc1 => BcPack.DecodeBc1(comp, (int)((v1 - v0) / 8)),
+                    BcPack.CodecBc3 => BcPack.DecodeBc3(comp, (int)(v1 - v0)),
+                    BcPack.CodecBc4 => BcPack.DecodeBc4(comp, (int)(v1 - v0)),
+                    BcPack.CodecBc5 => BcPack.DecodeBc5(comp, (int)(v1 - v0)),
                     BcPack.CodecBc7 => BcPack.DecodeBc7(comp, (int)(v1 - v0)),
                     _ => null,
                 };
@@ -172,7 +175,7 @@ public sealed class TtpfStore
     private static int Codec(byte flags) => flags & 0x3C;
 
     private static bool Undecodable(byte flags) =>
-        IsPacked(flags) && Codec(flags) is not (BcPack.CodecBc1 or BcPack.CodecBc7);
+        IsPacked(flags) && Codec(flags) is not (BcPack.CodecBc1 or BcPack.CodecBc3 or BcPack.CodecBc4 or BcPack.CodecBc5 or BcPack.CodecBc7);
 
     public ulong BcpackBytes(ulong virt, ulong len)
     {

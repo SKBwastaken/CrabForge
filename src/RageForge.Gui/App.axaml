@@ -92,23 +92,52 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
+        <Style Selector="ToggleButton.mode:checked /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RfAccent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource RfAccent}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="ToggleButton.mode:checked:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RfAccent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource RfAccent}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="ToggleButton.mode:checked">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="ToggleButton.mode:checked TextBlock">
+            <Setter Property="Foreground" Value="White" />
+        </Style>
 
         <Style Selector="ToggleButton.pill">
             <Setter Property="Height" Value="26" />
             <Setter Property="Padding" Value="10,0" />
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Opacity" Value="0.45" />
+            <Setter Property="Opacity" Value="0.65" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="BorderBrush" Value="{DynamicResource RfBorder}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
-        <Style Selector="ToggleButton.pill:checked">
-            <Setter Property="Opacity" Value="1.0" />
+        <Style Selector="ToggleButton.pill:checked /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource RfAccent}" />
             <Setter Property="BorderBrush" Value="{DynamicResource RfAccent}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="ToggleButton.pill:checked:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RfAccent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource RfAccent}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="ToggleButton.pill:checked">
+            <Setter Property="Opacity" Value="1.0" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="ToggleButton.pill:checked TextBlock">
             <Setter Property="Foreground" Value="White" />
         </Style>
 
