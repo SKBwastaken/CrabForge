@@ -1061,6 +1061,7 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         if (IsRadioPlaying)
             StopRadio();
         _catalog = catalog;
+        _hostLinks = RadioHostLinksData.TryLoadDefault();
         _catalogStationByDisplay.Clear();
         _catalogTracksByStation.Clear();
         _stationTracksByStation.Clear();
@@ -1071,6 +1072,13 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         if (SelectedStation is { } station)
             OnSelectedStationChanged(station);
         _status($"Imported radio catalog ({catalog.Stations.Count:N0} stations, {catalog.RecordingsByOffset.Count:N0} recordings).");
+    }
+
+    public void ReloadHostLinks()
+    {
+        StopSimulation();
+        _hostLinks = RadioHostLinksData.TryLoadDefault();
+        _stationPlanCache.Clear();
     }
 
     [RelayCommand]

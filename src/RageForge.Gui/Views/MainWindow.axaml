@@ -1300,11 +1300,11 @@
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
                             <Button Name="RadioImportCatalogButton" Classes="compact" Height="26"
-                                    Content="Import Catalog..."
-                                    ToolTip.Tip="Import a local radio_catalog.json file for station playlists, artists, and song-matched host lines" />
+                                    Content="Import Radio Pack..."
+                                    ToolTip.Tip="Import a full CrabForge Radio Pack (.json) or individual radio_catalog.json / radio_host_links.json / radio_correlations.json" />
                             <Button Name="RadioExportCatalogButton" Classes="compact" Height="26"
-                                    Content="Export Catalog..."
-                                    ToolTip.Tip="Export your active radio_catalog.json so others can import song names and artists" />
+                                    Content="Export Radio Pack..."
+                                    ToolTip.Tip="Export all local radio metadata (catalog, DJ song intros/outros, ads/news/stingers, transcripts) into one portable JSON pack" />
                             <Button Classes="compact" Height="26" Command="{Binding RescanCommand}"
                                     IsEnabled="{Binding !IsScanning}" Content="Rescan"
                                     ToolTip.Tip="Reload radio_catalog.json and re-scan radio headers and songs" />

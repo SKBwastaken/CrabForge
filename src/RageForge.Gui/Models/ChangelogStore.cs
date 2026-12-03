@@ -14,8 +14,16 @@ public static class ChangelogStore
     public static IReadOnlyList<ChangelogRelease> Releases { get; } =
     [
         new(
-            "v0.13.0",
+            "v0.13.1",
             "Current Release",
+            "Full Radio Pack Export & Import (Catalog, Song Intros/Outros, Ads & Stingers)",
+            [
+                "Upgraded Radio Export/Import to full portable Radio Packs (crabforge-radio-pack.json), bundling catalog, DJ song intros/outros (radio_host_links.json), ads/news/stingers (radio_correlations.json), and clip durations in one file.",
+                "Import Radio Pack... auto-detects full Radio Packs as well as individual radio_catalog.json, radio_host_links.json, or radio_correlations.json files and live-reloads without restarting.",
+            ]),
+        new(
+            "v0.13.0",
+            "Previous Release",
             "Video Tab, Central Preferences, Toggleable Tag & Transcript Packs, BCPack BC3/4/5 & Live Radio Overhaul",
             [
                 "Added a dedicated Video tab (Ctrl+4) with full-text & transcript search, resolution/duration/size sorting, filter pills, and live right-hand Video Preview & Transcript Popout.",

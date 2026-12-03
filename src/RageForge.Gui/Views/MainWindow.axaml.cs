@@ -2469,25 +2469,103 @@ public partial class MainWindow : Window
         if (Vm is not { } vm) return;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Import Radio Catalog (radio_catalog.json)",
+            Title = "Import Radio Pack or Catalog JSON",
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("JSON Radio Catalog") { Patterns = ["*.json"] }],
+            FileTypeFilter = [new FilePickerFileType("Radio Pack / Catalog JSON") { Patterns = ["*.json"] }],
         });
         if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
 
         try
         {
+            string rawJson = await File.ReadAllTextAsync(path);
+            using var doc = System.Text.Json.JsonDocument.Parse(rawJson);
+            var root = doc.RootElement;
+            if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
+            {
+                vm.Status = "Selected file is not a valid radio pack or catalog JSON.";
+                return;
+            }
+
+            string appDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "RageForge");
+            Directory.CreateDirectory(appDir);
+
+            // 1. Full CrabForge Radio Pack bundle (catalog + host_links + correlations + transcripts)
+            if (root.TryGetProperty("format", out var fmtEl)
+                && fmtEl.ValueKind == System.Text.Json.JsonValueKind.String
+                && string.Equals(fmtEl.GetString(), "crabforge-radio-pack-v1", StringComparison.OrdinalIgnoreCase))
+            {
+                var parts = new List<string>();
+                RageForge.Core.Audio.RadioCatalogData? importedCatalog = null;
+
+                if (root.TryGetProperty("catalog", out var catEl) && catEl.ValueKind == System.Text.Json.JsonValueKind.Object)
+                {
+                    await File.WriteAllTextAsync(RadioCatalogStore.UserCatalogPath, catEl.GetRawText());
+                    importedCatalog = RadioCatalogStore.ImportFromFile(RadioCatalogStore.UserCatalogPath);
+                    parts.Add("catalog");
+                }
+                if (root.TryGetProperty("host_links", out var linksEl) && linksEl.ValueKind == System.Text.Json.JsonValueKind.Object)
+                {
+                    await File.WriteAllTextAsync(RageForge.Core.Audio.RadioHostLinksData.DefaultPath, linksEl.GetRawText());
+                    parts.Add("intros/outros");
+                }
+                if (root.TryGetProperty("correlations", out var corrEl) && corrEl.ValueKind == System.Text.Json.JsonValueKind.Object)
+                {
+                    await File.WriteAllTextAsync(RageForge.Core.Audio.RadioHostLinksData.DefaultCorrelationsPath, corrEl.GetRawText());
+                    parts.Add("ads/stingers/news");
+                }
+                if (root.TryGetProperty("transcripts", out var trEl) && trEl.ValueKind == System.Text.Json.JsonValueKind.Object)
+                {
+                    await File.WriteAllTextAsync(Path.Combine(appDir, "radio_transcripts.json"), trEl.GetRawText());
+                    parts.Add("transcripts");
+                }
+
+                if (parts.Count == 0)
+                {
+                    vm.Status = "Radio pack contained no recognized radio sections.";
+                    return;
+                }
+
+                if (importedCatalog is not null)
+                    vm.Radio.ReloadCatalog(importedCatalog);
+                else
+                    vm.Radio.ReloadHostLinks();
+
+                vm.Status = $"Imported Radio Pack ({string.Join(" + ", parts)}) — live reloaded!";
+                return;
+            }
+
+            // 2. Single radio_host_links.json
+            if (root.TryGetProperty("links", out var singleLinks) && singleLinks.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                File.Copy(path, RageForge.Core.Audio.RadioHostLinksData.DefaultPath, overwrite: true);
+                vm.Radio.ReloadHostLinks();
+                vm.Status = $"Imported DJ song intros/outros ({singleLinks.GetArrayLength()} links) — live reloaded!";
+                return;
+            }
+
+            // 3. Single radio_correlations.json
+            if (root.TryGetProperty("matches", out var singleMatches) && singleMatches.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                File.Copy(path, RageForge.Core.Audio.RadioHostLinksData.DefaultCorrelationsPath, overwrite: true);
+                vm.Radio.ReloadHostLinks();
+                vm.Status = $"Imported radio correlations ({singleMatches.GetArrayLength()} clips) — live reloaded!";
+                return;
+            }
+
+            // 4. Single radio_catalog.json (backwards compatible)
             var imported = RadioCatalogStore.ImportFromFile(path);
             if (imported is null)
             {
-                vm.Status = "Selected file is not a valid radio catalog JSON.";
+                vm.Status = "Selected file is not a valid radio pack or catalog JSON.";
                 return;
             }
             vm.Radio.ReloadCatalog(imported);
         }
         catch (Exception ex)
         {
-            vm.Status = $"Could not import radio catalog: {ex.Message}";
+            vm.Status = $"Could not import radio pack: {ex.Message}";
         }
     }
 
@@ -2503,22 +2581,62 @@ public partial class MainWindow : Window
     private async Task ExportRadioCatalogAsync()
     {
         if (Vm is not { } vm) return;
-        string src = RadioCatalogStore.UserCatalogPath;
-        if (!File.Exists(src))
+        string appDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "RageForge");
+
+        string catPath = RadioCatalogStore.UserCatalogPath;
+        string linksPath = RageForge.Core.Audio.RadioHostLinksData.DefaultPath;
+        string corrPath = RageForge.Core.Audio.RadioHostLinksData.DefaultCorrelationsPath;
+        string transPath = Path.Combine(appDir, "radio_transcripts.json");
+
+        if (!File.Exists(catPath) && !File.Exists(linksPath) && !File.Exists(corrPath))
         {
-            vm.Status = "No local radio_catalog.json found to export.";
+            vm.Status = "No local radio catalog or host links found to export.";
             return;
         }
+
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export Radio Catalog JSON",
-            SuggestedFileName = "radio_catalog.json",
+            Title = "Export Complete Radio Pack JSON",
+            SuggestedFileName = "crabforge-radio-pack.json",
             DefaultExtension = "json",
-            FileTypeChoices = [new FilePickerFileType("JSON Radio Catalog") { Patterns = ["*.json"] }],
+            FileTypeChoices = [new FilePickerFileType("CrabForge Radio Pack JSON") { Patterns = ["*.json"] }],
         });
         if (file?.TryGetLocalPath() is not { } dest) return;
-        File.Copy(src, dest, overwrite: true);
-        vm.Status = $"Exported radio catalog to {dest}";
+
+        try
+        {
+            var included = new List<string>();
+            await using var fs = File.Create(dest);
+            await using var writer = new System.Text.Json.Utf8JsonWriter(fs, new System.Text.Json.JsonWriterOptions { Indented = true });
+            writer.WriteStartObject();
+            writer.WriteString("format", "crabforge-radio-pack-v1");
+
+            async Task WriteSectionAsync(string propName, string sourcePath, string label)
+            {
+                if (!File.Exists(sourcePath)) return;
+                string json = await File.ReadAllTextAsync(sourcePath);
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
+                writer.WritePropertyName(propName);
+                doc.RootElement.WriteTo(writer);
+                included.Add(label);
+            }
+
+            await WriteSectionAsync("catalog", catPath, "catalog");
+            await WriteSectionAsync("host_links", linksPath, "intros/outros");
+            await WriteSectionAsync("correlations", corrPath, "ads/stingers/news");
+            await WriteSectionAsync("transcripts", transPath, "transcripts");
+
+            writer.WriteEndObject();
+            await writer.FlushAsync();
+
+            vm.Status = $"Exported Radio Pack ({string.Join(" + ", included)}) to {dest}";
+        }
+        catch (Exception ex)
+        {
+            vm.Status = $"Could not export radio pack: {ex.Message}";
+        }
     }
 
     private async Task ExportRadioRuleGraphAsync()
