@@ -69,8 +69,11 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
 
     public DecodedAudio? CurrentAudio => SelectedTrack?.Audio;
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanStop))]
+    [NotifyPropertyChangedFor(nameof(CanStop), nameof(PlayPauseLabel), nameof(PlayPauseGlyph))]
     private bool _isPlaying;
+
+    public string PlayPauseLabel => IsPlaying ? "Pause" : "Play";
+    public string PlayPauseGlyph => IsPlaying ? "\uE769" : "\uE768";
     [ObservableProperty] private bool _autoPlay;
     [ObservableProperty] private bool _autoPlayOnSelect;
     [ObservableProperty] private RowItem? _currentRow;
@@ -507,6 +510,9 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
         if (DurationSeconds <= 0) return;
         PositionSeconds = Math.Clamp(seconds, 0, DurationSeconds);
     }
+
+    [RelayCommand]
+    public void TogglePlayPause() => TogglePlayStop();
 
     public void TogglePlayStop()
     {

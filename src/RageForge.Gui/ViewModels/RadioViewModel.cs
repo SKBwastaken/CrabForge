@@ -248,6 +248,8 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
     private CancellationTokenSource? _simExportCts;
     private int _simGeneration;
     private bool _simAdvanceQueued;
+    private DecodedAudio? _simCurrentWindowAudio;
+    private double _simPausedOffsetSeconds;
     private SimulationSourceSet? _simSources;
     private RadioBroadcastPlan? _simCurrentPlan;
     private RadioStationItem? _activePlaybackStation;
@@ -1151,6 +1153,39 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         await StartSimulationAsync(isZap: false, keepCurrentClockOffset: true);
     }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SimulationPauseButtonText), nameof(SimulationPauseGlyph))]
+    private bool _isSimulationPaused;
+
+    public string SimulationPauseButtonText => IsSimulationPaused ? "Play" : "Pause";
+    public string SimulationPauseGlyph => IsSimulationPaused ? "\uE768" : "\uE769";
+
+    [RelayCommand]
+    private void ToggleSimulationPause()
+    {
+        if (!IsSimulating || _simCurrentWindowAudio is null)
+            return;
+
+        if (!IsSimulationPaused)
+        {
+            double offset = _simPlayer.PlaybackPositionSeconds ?? _simPlayer.Position.TotalSeconds;
+            _simPausedOffsetSeconds = Math.Clamp(offset, 0, Math.Max(0, _simCurrentWindowAudio.Seconds - 0.05));
+            Interlocked.Increment(ref _simGeneration);
+            _simTicker?.Stop();
+            _simPlayer.Stop();
+            IsSimulationPaused = true;
+            SimulationStatusText = $"{SelectedStation?.DisplayName ?? "Radio"} · Paused";
+            AppendSimDebug($"Paused at {TimeSpan.FromSeconds(_simWindowStartSeconds + _simPausedOffsetSeconds):mm\\:ss}");
+        }
+        else
+        {
+            IsSimulationPaused = false;
+            StartSimulationTicker();
+            _simPlayer.Play(_simCurrentWindowAudio, TimeSpan.FromSeconds(_simPausedOffsetSeconds));
+            AppendSimDebug($"Resumed at {TimeSpan.FromSeconds(_simWindowStartSeconds + _simPausedOffsetSeconds):mm\\:ss}");
+        }
+    }
+
     public void StopSimulation()
     {
         bool wasSimulating = IsSimulating;
@@ -1164,6 +1199,9 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         _simTicker?.Stop();
         _simAdvanceQueued = false;
         IsSimulating = false;
+        IsSimulationPaused = false;
+        _simCurrentWindowAudio = null;
+        _simPausedOffsetSeconds = 0;
         _simPlayer.Stop();
         if (!IsRadioPlaying)
             UpdatePlayingStationIndicator(null);
@@ -1463,6 +1501,9 @@ public sealed partial class RadioViewModel : ViewModelBase, IDisposable
         _simWindowStartSeconds = start;
         _simWindowEndSeconds = end;
         UpdateSimulationTicker(start);
+        _simCurrentWindowAudio = audio;
+        _simPausedOffsetSeconds = 0;
+        IsSimulationPaused = false;
         StartSimulationTicker();
         _simPlayer.Play(audio);
 

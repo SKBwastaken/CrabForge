@@ -1461,12 +1461,25 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     partial void OnCurrentNodeChanged(TreeNode? value) => OnPropertyChanged(nameof(LocationText));
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(UpdateTip), nameof(UpdateBadgeText), nameof(UpdateMenuText))]
+    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(UpdateTip), nameof(UpdateBadgeText), nameof(UpdateMenuText), nameof(UpdateStatusSummary))]
     private Update.UpdateInfo? _update;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(HasStagedUpdate), nameof(UpdateTip), nameof(UpdateBadgeText), nameof(UpdateMenuText))]
+    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(HasStagedUpdate), nameof(UpdateTip), nameof(UpdateBadgeText), nameof(UpdateMenuText), nameof(UpdateStatusSummary))]
     private Update.StagedUpdate? _stagedUpdate;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdateStatusSummary))]
+    private string _updateProgressText = string.Empty;
+
+    public string UpdateStatusSummary =>
+        !string.IsNullOrWhiteSpace(UpdateProgressText)
+            ? UpdateProgressText
+            : StagedUpdate is { } s
+                ? $"Step 1 complete: {s.Info.Tag} downloaded to staging folder. Inspect files or click 'Install Update & Restart' when ready."
+                : Update is { } u
+                    ? $"Update available: {u.Tag} (installed: {RageForge.Gui.Update.Updater.CurrentVersionDisplay}). Click 'Download Build' to fetch it first."
+                    : $"Up to date ({RageForge.Gui.Update.Updater.CurrentVersionDisplay}).";
 
     public bool HasUpdate => Update is not null || StagedUpdate is not null;
 
@@ -1574,14 +1587,17 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task InstallUpdateAsync()
     {
-        if (StagedUpdate is { } ready)
+        if (StagedUpdate is not null)
         {
-            RageForge.Gui.Update.Updater.LaunchStaged(ready);
-            if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
-                desktop.Shutdown();
+            ApplyStagedUpdate();
             return;
         }
+        await DownloadUpdateAsync();
+    }
 
+    [RelayCommand]
+    private async Task DownloadUpdateAsync()
+    {
         if (IsBusy) return;
         IsBusy = true;
         try
@@ -1595,27 +1611,50 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
                 }
                 else
                 {
-                    Status = $"Already up to date (v{RageForge.Gui.Update.Updater.CurrentVersion}).";
+                    UpdateProgressText = string.Empty;
+                    Status = $"Already up to date ({RageForge.Gui.Update.Updater.CurrentVersionDisplay}).";
                     return;
                 }
             }
 
             Update = u;
-            var staged = await RageForge.Gui.Update.Updater.PrepareAsync(u, new Progress<string>(s => Status = s));
+            var staged = await RageForge.Gui.Update.Updater.PrepareAsync(u, new Progress<string>(s =>
+            {
+                UpdateProgressText = s;
+                Status = s;
+            }));
+            UpdateProgressText = string.Empty;
             if (staged is not null)
             {
                 StagedUpdate = staged;
-                Status = $"Update {u.Tag} prepared. Click 'Apply & Restart' when you want to install and restart.";
+                Status = $"Downloaded {u.Tag}. Inspect the folder or click 'Install Update & Restart' to apply.";
             }
         }
         catch (Exception ex)
         {
-            Status = $"Update failed: {ex.Message}";
+            UpdateProgressText = string.Empty;
+            Status = $"Update download failed: {ex.Message}";
         }
         finally
         {
             IsBusy = false;
         }
+    }
+
+    [RelayCommand]
+    private void OpenStagedUpdateFolder()
+    {
+        if (StagedUpdate is { } ready)
+            RageForge.Gui.Update.Updater.OpenFolder(ready.StagingFolder);
+    }
+
+    [RelayCommand]
+    private void ApplyStagedUpdate()
+    {
+        if (StagedUpdate is not { } ready) return;
+        RageForge.Gui.Update.Updater.LaunchStaged(ready);
+        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown();
     }
 
     [RelayCommand]

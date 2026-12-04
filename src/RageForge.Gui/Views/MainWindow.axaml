@@ -17,8 +17,11 @@
         <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}" />
     </Window.KeyBindings>
     <Window.Styles>
-        <Style Selector="ToggleButton.mode.radio-playing TextBlock">
+        <Style Selector="ToggleButton.mode.radio-playing:not(:checked) TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource RfAccent}" />
+        </Style>
+        <Style Selector="ToggleButton.mode.radio-playing:checked TextBlock">
+            <Setter Property="Foreground" Value="White" />
         </Style>
     </Window.Styles>
 
@@ -194,6 +197,11 @@
                         <TextBlock Text="{Binding UpdateBadgeText}" VerticalAlignment="Center" FontWeight="SemiBold" />
                     </StackPanel>
                 </Button>
+                <Button Classes="compact" Width="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                        Command="{Binding OpenStagedUpdateFolderCommand}" IsVisible="{Binding HasStagedUpdate}"
+                        ToolTip.Tip="Open downloaded update folder">
+                    <TextBlock Classes="icon" Text="&#xE8B7;" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Button>
                 <Button Classes="tool" Command="{Binding ToggleThemeCommand}" ToolTip.Tip="{Binding ThemeTip}">
                     <TextBlock Classes="icon" Text="{Binding ThemeGlyph}" />
                 </Button>
@@ -219,13 +227,20 @@
                 </TextBox>
                 <Button Grid.Column="7" Classes="compact" Margin="6,0,0,0" Command="{Binding GlobalSearchCommand}"
                         Content="Search All" ToolTip.Tip="Search every indexed file by name" />
-                <Button Grid.Column="8" Classes="compact" Margin="6,0,0,0" Background="#1F6F3D" Foreground="White"
-                        Command="{Binding InstallUpdateCommand}" IsVisible="{Binding HasUpdate}" ToolTip.Tip="{Binding UpdateTip}">
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                        <TextBlock Classes="icon" Text="&#xE896;" Foreground="White" />
-                        <TextBlock Text="{Binding UpdateBadgeText}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                    </StackPanel>
-                </Button>
+                <StackPanel Grid.Column="8" Orientation="Horizontal" Spacing="4" Margin="6,0,0,0" IsVisible="{Binding HasUpdate}">
+                    <Button Classes="compact" Background="#1F6F3D" Foreground="White"
+                            Command="{Binding InstallUpdateCommand}" ToolTip.Tip="{Binding UpdateTip}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <TextBlock Classes="icon" Text="&#xE896;" Foreground="White" />
+                            <TextBlock Text="{Binding UpdateBadgeText}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="compact" Width="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            Command="{Binding OpenStagedUpdateFolderCommand}" IsVisible="{Binding HasStagedUpdate}"
+                            ToolTip.Tip="Open downloaded update folder">
+                        <TextBlock Classes="icon" Text="&#xE8B7;" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Button>
+                </StackPanel>
                 <Button Grid.Column="9" Classes="tool" Margin="2,0,0,0" Command="{Binding ToggleThemeCommand}"
                         ToolTip.Tip="{Binding ThemeTip}">
                     <TextBlock Classes="icon" Text="{Binding ThemeGlyph}" />
@@ -1413,21 +1428,23 @@
 
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                     <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Classes="compact" Height="30" Padding="12,0" Margin="0,0,6,6" Content="&lt; Prev"
-                                                Command="{Binding ZapPreviousStationCommand}" IsEnabled="{Binding CanZapStations}"
-                                                ToolTip.Tip="Zap to previous station" />
                                         <Button Name="SimulateRadioButton" Classes="accent" Height="30" MinWidth="112" Margin="0,0,6,6"
                                                 HorizontalContentAlignment="Center"
                                                 Content="{Binding SimulationButtonText}"
                                                 Command="{Binding ToggleSimulationCommand}"
                                                 IsEnabled="{Binding CanSimulateStation}"
                                                 ToolTip.Tip="Tune into live synchronized radio for the selected station" />
+                                        <Button Classes="compact" Height="30" Padding="12,0" Margin="0,0,6,6"
+                                                Command="{Binding ToggleSimulationPauseCommand}" IsEnabled="{Binding IsSimulating}"
+                                                ToolTip.Tip="Pause or resume live radio playback">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Classes="icon" Text="{Binding SimulationPauseGlyph}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding SimulationPauseButtonText}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
                                         <Button Classes="compact" Height="30" Padding="12,0" Margin="0,0,6,6" Content="Skip"
                                                 Command="{Binding SkipSimulatedTrackCommand}" IsEnabled="{Binding IsSimulating}"
                                                 ToolTip.Tip="Jump to the last 10 seconds of the current song (click again to skip to the next song)" />
-                                        <Button Classes="compact" Height="30" Padding="12,0" Margin="0,0,6,6" Content="Next &gt;"
-                                                Command="{Binding ZapNextStationCommand}" IsEnabled="{Binding CanZapStations}"
-                                                ToolTip.Tip="Zap to next station" />
                                         <Button Classes="compact" Height="30" Padding="10,0" Margin="0,0,10,6" Content="Test Intro/Outro"
                                                 Command="{Binding TestSongCorrelationCommand}" IsEnabled="{Binding CanSimulateStation}"
                                                 ToolTip.Tip="Play a matched DJ Intro -> Song -> DJ Outro sequence for the selected station (or selected song)" />
@@ -2493,16 +2510,11 @@
                         </Grid>
 
                         <StackPanel Orientation="Horizontal" Spacing="4">
-                            <Button Classes="compact" Command="{Binding PlayCommand}">
+                            <Button Classes="compact" Command="{Binding TogglePlayPauseCommand}" MinWidth="74"
+                                    HorizontalContentAlignment="Center" ToolTip.Tip="Play / Pause">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <TextBlock Classes="icon" Text="&#xE768;" />
-                                    <TextBlock Text="Play" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button Classes="compact" Command="{Binding PauseCommand}" IsEnabled="{Binding IsPlaying}">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <TextBlock Classes="icon" Text="&#xE769;" />
-                                    <TextBlock Text="Pause" VerticalAlignment="Center" />
+                                    <TextBlock Classes="icon" Text="{Binding PlayPauseGlyph}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding PlayPauseLabel}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                             <Button Classes="compact" Command="{Binding StopFromUserCommand}" IsEnabled="{Binding CanStop}">
@@ -2578,12 +2590,16 @@
                                                 <TextBlock Text="{Binding VideoTranscriptBadge}" FontSize="11" TextTrimming="CharacterEllipsis" />
                                             </ToggleButton>
                                             <Button Grid.Column="1" Name="VideoTranscriptCopyButton" Classes="tool" Width="24" Height="24"
+                                                    Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                                     ToolTip.Tip="Copy transcript to clipboard">
-                                                <TextBlock Classes="icon" Text="&#xE8C8;" FontSize="12" />
+                                                <TextBlock Classes="icon" Text="&#xE8C8;" FontSize="12"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Button>
                                             <Button Grid.Column="2" Name="VideoTranscriptPopoutButton" Classes="tool" Width="24" Height="24"
+                                                    Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                                     ToolTip.Tip="Open full transcript in a floating popout window">
-                                                <TextBlock Classes="icon" Text="&#xE8A7;" FontSize="12" />
+                                                <TextBlock Classes="icon" Text="&#xE8A7;" FontSize="12"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Button>
                                         </Grid>
 

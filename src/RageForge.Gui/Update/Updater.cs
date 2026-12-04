@@ -13,7 +13,7 @@ namespace RageForge.Gui.Update;
 
 public sealed record UpdateInfo(Version Version, string Tag, string PageUrl, string? AssetUrl, string? GitRepoRoot);
 
-public sealed record StagedUpdate(UpdateInfo Info, string ScriptPath);
+public sealed record StagedUpdate(UpdateInfo Info, string ScriptPath, string StagingFolder);
 
 public static class Updater
 {
@@ -43,6 +43,28 @@ public static class Updater
             var v = Version.TryParse(text, out var parsed) ? parsed : assembly?.GetName().Version ?? new Version(0, 0, 0);
             return new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
         }
+    }
+
+    public static string CurrentVersionDisplay
+    {
+        get
+        {
+            var v = CurrentVersion;
+            return v.Revision > 0
+                ? $"v{v.Major}.{v.Minor}.{v.Build}.{v.Revision}"
+                : $"v{v.Major}.{v.Minor}.{v.Build}";
+        }
+    }
+
+    public static void OpenFolder(string folderPath)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+            return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(folderPath) { UseShellExecute = true });
+        }
+        catch { }
     }
 
     public static string? FindGitRepoRoot()
@@ -160,7 +182,7 @@ public static class Updater
                     $"echo \"[$(date)] Restarting CrabForge...\" >>{Q(log)}\n" +
                     $"nohup {Q(exe)} >/dev/null 2>&1 &\n" +
                     "rm -f \"$0\"\n", ct);
-                return new StagedUpdate(info, sh);
+                return new StagedUpdate(info, sh, repoRoot);
             }
 
             var script = Path.Combine(work, "update-git.cmd");
@@ -178,7 +200,7 @@ public static class Updater
                 ":cleanup\r\n" +
                 "del \"%~f0\" >nul 2>&1\r\n", ct);
 
-            return new StagedUpdate(info, script);
+            return new StagedUpdate(info, script, repoRoot);
         }
 
         if (string.IsNullOrEmpty(info.AssetUrl))
@@ -233,7 +255,7 @@ public static class Updater
                 $"nohup {Q(exe)} >/dev/null 2>&1 &\n" +
                 $"rm -rf {Q(unpacked)}\n" +
                 "rm -f \"$0\"\n", ct);
-            return new StagedUpdate(info, applySh);
+            return new StagedUpdate(info, applySh, unpacked);
         }
 
         var apply = Path.Combine(zipWork, "apply.cmd");
@@ -250,7 +272,7 @@ public static class Updater
             $"rmdir /S /Q \"{unpacked}\" >nul 2>&1\r\n" +
             "del \"%~f0\" >nul 2>&1\r\n", ct);
 
-        return new StagedUpdate(info, apply);
+        return new StagedUpdate(info, apply, unpacked);
     }
 
     // Single-quoted for /bin/sh.

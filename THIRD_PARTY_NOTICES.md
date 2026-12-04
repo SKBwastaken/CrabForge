@@ -1,27 +1,24 @@
 # Third-Party Notices & Credits
 
 CrabForge is licensed under LGPL-3.0-only. Below are credits and notices for third-party
-reference tables, upstream open-source codec work, and feature inspirations.
+reference tables, upstream open-source codec work, and clean-room feature inspirations.
 
-## gta6-explorer (MIT License)
+## BCPack BC3 / BC4 / BC5 Reference Tables (MIT License)
 
-- Repository: <https://github.com/HolyRoses/gta6-explorer>
-- License: MIT
+- Author: HolyRoses (MIT License)
 - Usage:
   - The BCPack BC3 / BC4 / BC5 codec constant tables in `src/RageForge.Core/Ttpf/Bc345.json`
     and the BC3/BC4/BC5 block reconstruction reference in `src/RageForge.Core/Ttpf/BcPackBc345.cs`
-    are derived from `gta6-explorer`'s MIT-licensed `bc345_tables.json` and `blocks.py` / `spec.py`.
-  - Feature inspiration for the PSIN metadata XML/JSON/Schema inspector (`src/RageForge.Core/Metadata/`)
-    and native Radio Rule Graph inspection (`src/RageForge.Core/Audio/RadioRuleGraph.cs`),
-    both implemented independently in C# for CrabForge.
+    are derived from MIT-licensed BC3/BC4/BC5 codec table and block reconstruction reference work.
+  - Clean-room C# feature inspiration for PSIN metadata inspection (`src/RageForge.Core/Metadata/`)
+    and native Radio Rule Graph inspection (`src/RageForge.Core/Audio/RadioRuleGraph.cs`).
 
-## SixNG (Feature Inspiration)
+## Ped Fabric Baking & Tinting (Feature Inspiration)
 
-- Repository: <https://github.com/holdmysocks/SixNG>
+- Author: holdmysocks
 - Usage:
-  - Feature inspiration for Ped clothing tint-palette & fabric baking in `Models -> Peds`
-    (`src/RageForge.Core/Peds/PedFabricBaker.cs`), implemented cleanly from scratch in C#
-    without copying any GPL-3.0 source code.
+  - Clean-room C# feature inspiration for Ped clothing tint-palette & fabric baking
+    (`src/RageForge.Core/Peds/PedFabricBaker.cs`), implemented independently from scratch.
 
 ## bcpack-rs & microsoft/silicon-rans
 

@@ -56,7 +56,7 @@ public partial class PreferencesWindow : Window
         ("Charcoal", "#1C1917"),
     ];
 
-    private readonly MainViewModel _vm;
+    private readonly MainViewModel? _vm;
     private readonly PreferencesCallbacks _cb;
     private readonly List<PresetColorOption> _presetColorOptions;
     private bool _updatingUi;
@@ -247,13 +247,15 @@ public partial class PreferencesWindow : Window
             SetStatus(_vm?.Status ?? "Thumbnail cache cleared.");
         };
 
-        // About / Updates wiring
+        // About / Updates wiring (2-stage: Download & Inspect -> Explicit Install & Restart)
         CheckUpdatesButton.Click += (_, _) =>
         {
             _vm?.CheckForUpdateManualCommand.Execute(null);
-            SetStatus("Checking for updates...");
+            RefreshAbout();
         };
-        InstallUpdateButton.Click += (_, _) => _vm?.InstallUpdateCommand.Execute(null);
+        DownloadUpdateButton.Click += (_, _) => _vm?.DownloadUpdateCommand.Execute(null);
+        OpenUpdateFolderButton.Click += (_, _) => _vm?.OpenStagedUpdateFolderCommand.Execute(null);
+        InstallUpdateButton.Click += (_, _) => _vm?.ApplyStagedUpdateCommand.Execute(null);
         OpenChangelogButton.Click += async (_, _) => await _cb.OpenChangelogAsync();
         JoinDiscordButton.Click += (_, _) =>
         {
@@ -272,12 +274,16 @@ public partial class PreferencesWindow : Window
         TagVisibilitySettings.Shared.Changed += OnExternalChanged;
         PresetStore.Shared.Changed += OnExternalChanged;
         ToolPaths.Changed += OnExternalChanged;
+        if (_vm is not null)
+            _vm.PropertyChanged += OnVmPropertyChanged;
         Closed += (_, _) =>
         {
             TagPackOverlayStore.Shared.Changed -= OnExternalChanged;
             TagVisibilitySettings.Shared.Changed -= OnExternalChanged;
             PresetStore.Shared.Changed -= OnExternalChanged;
             ToolPaths.Changed -= OnExternalChanged;
+            if (_vm is not null)
+                _vm.PropertyChanged -= OnVmPropertyChanged;
         };
 
         RebuildAll();
@@ -861,17 +867,38 @@ public partial class PreferencesWindow : Window
         RadVideoPathText.Text = ToolPaths.FindRadVideo() ?? "Not configured (click Setup RAD Video Tools...)";
     }
 
+    private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.Update)
+            or nameof(MainViewModel.StagedUpdate)
+            or nameof(MainViewModel.UpdateProgressText)
+            or nameof(MainViewModel.CheckForUpdateMenuText)
+            or nameof(MainViewModel.IsCheckingForUpdates))
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(RefreshAbout);
+        }
+    }
+
     private void RefreshAbout()
     {
-        var ver = typeof(PreferencesWindow).Assembly.GetName().Version;
-        string verStr = ver is not null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v0.13";
-        VersionText.Text = $"CrabForge {verStr}";
-        if (_vm is not null && !string.IsNullOrWhiteSpace(_vm.CheckForUpdateMenuText))
+        VersionText.Text = $"CrabForge {RageForge.Gui.Update.Updater.CurrentVersionDisplay}";
+        if (_vm is null) return;
+
+        UpdateStatusText.Text = _vm.UpdateStatusSummary;
+        if (!string.IsNullOrWhiteSpace(_vm.CheckForUpdateMenuText))
             CheckUpdatesButton.Content = _vm.CheckForUpdateMenuText.Replace("_", string.Empty);
-        if (_vm is not null && !string.IsNullOrWhiteSpace(_vm.UpdateMenuText))
-        {
-            InstallUpdateButton.Content = _vm.UpdateMenuText.Replace("_", string.Empty);
-            InstallUpdateButton.IsVisible = _vm.InstallUpdateCommand.CanExecute(null);
-        }
+        CheckUpdatesButton.IsEnabled = _vm.CheckForUpdateManualCommand.CanExecute(null);
+
+        bool hasUpdate = _vm.Update is not null;
+        bool hasStaged = _vm.StagedUpdate is not null;
+
+        DownloadUpdateButton.IsVisible = hasUpdate && !hasStaged;
+        if (_vm.Update is { } u)
+            DownloadUpdateButton.Content = $"1. Download {u.Tag}";
+
+        OpenUpdateFolderButton.IsVisible = hasStaged;
+        InstallUpdateButton.IsVisible = hasStaged;
+        if (_vm.StagedUpdate is { } s)
+            InstallUpdateButton.Content = $"2. Install {s.Info.Tag} & Restart";
     }
 }

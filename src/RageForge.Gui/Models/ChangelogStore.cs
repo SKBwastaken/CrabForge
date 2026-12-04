@@ -14,8 +14,19 @@ public static class ChangelogStore
     public static IReadOnlyList<ChangelogRelease> Releases { get; } =
     [
         new(
-            "v0.13.1",
+            "v0.13.2",
             "Current Release",
+            "Two-Stage Updater, Radio Pause/Play, UI Contrast & Precautionary Notice Cleanup",
+            [
+                "Replaced one-step update action with an explicit two-stage updater under Settings -> Updates & About: Step 1 downloads and extracts the build so you can inspect it via 'Open Download Folder', and Step 2 ('Install & Restart') applies it only on explicit click — updates are never applied automatically on restart.",
+                "Fixed the version label under Settings -> Updates & About to display the real release version instead of the static assembly version.",
+                "Live Radio controls streamlined to Start/Stop Radio, Pause/Play (resumes at the exact position), Skip, and Test Intro/Outro; active Radio tab text now stays white even with Gaming. RGB active.",
+                "Unified Audio Preview Play and Pause into a single Play / Pause toggle button and centered the Video Transcript Copy and Popout icons.",
+                "Precautionarily neutralized certain third-party repository/title terms in README.md and THIRD_PARTY_NOTICES.md until further notice to reduce automated DMCA scanner exposure (while preserving full MIT/Apache-2.0 author attributions).",
+            ]),
+        new(
+            "v0.13.1",
+            "Previous Release",
             "Full Radio Pack Export & Import (Catalog, Song Intros/Outros, Ads & Stingers)",
             [
                 "Upgraded Radio Export/Import to full portable Radio Packs (crabforge-radio-pack.json), bundling catalog, DJ song intros/outros (radio_host_links.json), ads/news/stingers (radio_correlations.json), and clip durations in one file.",

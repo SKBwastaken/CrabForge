@@ -388,14 +388,23 @@
                                 BorderThickness="1" CornerRadius="6" Padding="14,12">
                             <StackPanel Spacing="10">
                                 <TextBlock Name="VersionText" FontSize="14" FontWeight="SemiBold" />
+                                <TextBlock Name="UpdateStatusText" FontSize="12" Foreground="{DynamicResource RfSubtle}" TextWrapping="Wrap" />
+
                                 <WrapPanel Orientation="Horizontal">
-                                    <Button Name="CheckUpdatesButton" Classes="accent" Height="30" Padding="14,0" Margin="0,0,8,6"
+                                    <Button Name="CheckUpdatesButton" Classes="compact" Height="30" Padding="12,0" Margin="0,0,8,6"
                                             Content="Check for Updates" />
-                                    <Button Name="InstallUpdateButton" Classes="compact" Height="30" Padding="12,0" Margin="0,0,8,6"
-                                            Content="Install Update" IsVisible="False" />
+                                    <Button Name="DownloadUpdateButton" Classes="accent" Height="30" Padding="14,0" Margin="0,0,8,6"
+                                            Content="1. Download Build" IsVisible="False" />
+                                    <Button Name="OpenUpdateFolderButton" Classes="compact" Height="30" Padding="12,0" Margin="0,0,8,6"
+                                            Content="Open Download Folder" IsVisible="False" />
+                                    <Button Name="InstallUpdateButton" Classes="accent" Height="30" Padding="14,0" Margin="0,0,8,6"
+                                            Content="2. Install Update &amp; Restart" IsVisible="False" />
                                     <Button Name="OpenChangelogButton" Classes="compact" Height="30" Padding="12,0" Margin="0,0,8,6"
                                             Content="View Changelog..." />
                                 </WrapPanel>
+
+                                <TextBlock Text="Two-step update: downloaded builds are never applied automatically on restart. Review the folder if desired, then explicitly click 'Install Update &amp; Restart'."
+                                           FontSize="11" Foreground="{DynamicResource RfSubtle}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
 
