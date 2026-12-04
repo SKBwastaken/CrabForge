@@ -10,8 +10,8 @@ Independent open-source research, visualization, and extraction toolkit for next
 
 This edition combines the latest upstream viewer/assembler improvements with restored export capabilities and new quality-of-life features:
 
-- **[nullbrik/RageForge](https://github.com/nullbrik/RageForge) (`v0.7.271126`)** — Upstream base: RPF9 carving & TTPF decoding core, 3D World streaming viewer, 3D Peds character/animal assembler, Xbox BCPack BC1 support, RDNA2 shader disassembler, unit test suite, and safe browser-only update check.
-- **[Ahmet-Dedeler/bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs)** — Clean-room BCPack BC7 block rebuild and constant tables (MIT OR Apache-2.0), used for full-size BC7 textures stored in Xbox BCPack chunks.
+- **[nullbrik/RageForge](https://github.com/nullbrik/RageForge) (`v0.7.271126`)** — Upstream base: RPF9 carving & TTPF decoding core, 3D World streaming viewer, 3D Peds character/animal assembler, BCPack BC1 support, RDNA2 shader disassembler, unit test suite, and safe browser-only update check.
+- **[Ahmet-Dedeler/bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs)** — Clean-room BCPack BC7 block rebuild and constant tables (MIT OR Apache-2.0), used for full-size BC7 textures stored in BCPack chunks.
 - **[zsy-miao/RageForge](https://github.com/zsy-miao/RageForge) (`v0.4.1`)** — Restored export & extraction layer: `Png` writer, `GltfExport` (`.glb`), `SceneExport`, `AwcDecoder.WriteWav`, GUI raw/batch texture export, and CLI export commands (`export`, `export-all`, `export-area`, `ttpf dump`, `ttpf dump-all`).
 - **Additional third-party codec tables & attributions** — See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for MIT/Apache-2.0 notices covering BCPack BC3/BC4/BC5 codec tables, rANS entropy tables, and clean-room feature attributions.
 
@@ -24,7 +24,7 @@ This edition combines the latest upstream viewer/assembler improvements with res
 - **Audio (`Ctrl+5`):** Every AWC archive, grouped automatically (music & long streams, stems, engines, dialogue, SFX banks), with persistent header caching, waveform preview, live volume/mute, and `.wav` export.
 - **Radio (`Ctrl+6`):** Radio stations, music banks, mixes, host voice lines, and songs with titles & durations, plus **Live Radio Mode** (`Tune In`, synchronized 60-minute broadcast clock, instant station zapping with `< Prev` / `Skip` / `Next >`, optional radio tuning static, real `0xBD` `INTRO`/`OUTRO` marker-timed DJ talkover with music ducking, shared global ads & news toggle, and `15 / 30 / 60 min` offline WAV mix export).
 - **Favorites (`Ctrl+7`):** Search, filter by type, star (`Ctrl+D`), rename (`R` / `F2`), apply color tags & hotkey presets, and import/export portable JSON Tag Packs (`crabforge-tags.json`).
-- **Textures (`.ttpf`):** AMD Gfx10/RDNA2 detiling + BC1–BC7 + Xbox BCPack BC1/BC7, smooth scroll-wheel zoom (`10%–1600%`), and `.png` export.
+- **Textures (`.ttpf`):** AMD Gfx10/RDNA2 detiling + BC1–BC7 + BCPack BC1/BC3/BC4/BC5/BC7, smooth scroll-wheel zoom (`10%–1600%`), and `.png` export.
 - **Video (`Bink 2`):** Header inspection, in-app playback with synchronized audio & timeline scrubbing (requires local `radvideo64.exe`), and export to `.mp4`, `.mov` (requires local `radvideo64.exe` + `ffmpeg.exe`), or raw `.bk2`.
 - **Shaders:** RDNA2 pipeline cache disassembly (GFX10.3 ISA and pseudo-HLSL).
 
@@ -45,7 +45,7 @@ CrabForge runs natively on Linux x64 (X11 or XWayland). Download `CrabForge-gui-
 - User data lives in `~/.local/share/RageForge/` instead of `%LOCALAPPDATA%\RageForge\`.
 - First-person mouse lock in the World view uses pointer capture instead of cursor warping.
 
-Build a release folder yourself with `packaging/linux/publish.sh`. Source checkouts update with `./update.sh`. See [docs/LINUX.md](docs/LINUX.md) for details.
+Build a release folder yourself with `packaging/linux/publish.sh`. Source checkouts update with `./packaging/update.sh`. See [docs/LINUX.md](docs/LINUX.md) for details.
 
 ## CLI
 
@@ -93,4 +93,4 @@ dotnet test -c Release
 
 CrabForge is licensed under the [GNU Lesser General Public License v3.0](LICENSE) (`LGPL-3.0-only`). The LGPL supplements the [GNU GPL v3.0](COPYING), included as required. Third-party notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-This project is independent and is not affiliated with or endorsed by Rockstar Games, Take-Two Interactive, or Epic Games.
+This project is an independent open-source file-format toolkit and is not affiliated with or endorsed by any game studio, publisher, or hardware vendor.

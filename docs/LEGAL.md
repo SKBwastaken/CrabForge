@@ -2,7 +2,7 @@
 
 ## Project scope
 
-RageForge is an independent, open-source research and visualization toolkit for RAGE engine file formats, including RPF9 and TTPF. It is not affiliated with, endorsed by, or sponsored by Rockstar Games or Take-Two Interactive. Game content and trademarks remain subject to their respective owners' rights.
+CrabForge is an independent, open-source research and visualization toolkit for RAGE engine file formats, including RPF9 and TTPF. It is not affiliated with, endorsed by, or sponsored by any game studio, publisher, or hardware vendor. Game content and trademarks remain subject to their respective owners' rights.
 
 The current release is intended for local inspection of lawfully accessible files. It contains no asset export or raw extraction features, does not distribute game files or encryption keys, and does not modify original archives. It identifies non-encrypted resources using file carving and standard decompression, without decrypting or reconstructing the encrypted RPF9 table of contents (TOC). Displayed names are obtained from resource metadata or generated independently.
 
@@ -31,7 +31,7 @@ The absence of decryption does not, by itself, settle whether an alternative met
 
 The project does not support leaked or unlawfully obtained game files, piracy, unauthorized redistribution, obtaining encryption keys, porting game content into other games, or multiplayer integrations. Users must assess their lawful access to input files and applicable rights, including any mandatory statutory exceptions and enforceable contractual terms. Purchasing a game does not automatically authorize every method of obtaining or using its resources.
 
-See [Rockstar's mod guidelines](https://www.rockstargames.com/community-resources/mod-guidelines). RageForge does not claim approval or coverage under those guidelines. Contribution rules are described in [CONTRIBUTING.md](CONTRIBUTING.md).
+CrabForge does not claim approval or coverage under any third-party publisher mod guidelines. Contribution rules are described in [CONTRIBUTING.md](../.github/CONTRIBUTING.md).
 
 ## Licence and warranty
 
@@ -41,4 +41,4 @@ This notice is informational and does not restrict rights granted by the softwar
 
 ## Contact
 
-Rights holders may contact the maintainer through GitHub to raise a specific concern. Please do not attach proprietary game files or encryption keys. For vulnerabilities in RageForge itself, see [SECURITY.md](SECURITY.md).
+Rights holders may contact the maintainer through GitHub to raise a specific concern. Please do not attach proprietary game files or encryption keys. For vulnerabilities in CrabForge itself, see [SECURITY.md](../.github/SECURITY.md).

@@ -88,7 +88,7 @@ packaging/linux/publish.sh [version] [outdir]   # default outdir: publish/linux-
 To update a git checkout (pull, rebuild, restart):
 
 ```sh
-./update.sh
+./packaging/update.sh
 ```
 
 ## Troubleshooting

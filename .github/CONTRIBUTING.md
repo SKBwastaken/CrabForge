@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. Please read [LEGAL.md](LEGAL.md) first: contributions must keep the project
+Thanks for helping. Please read [LEGAL.md](../docs/LEGAL.md) first: contributions must keep the project
 free of game content and within its scope.
 
 ## Never include

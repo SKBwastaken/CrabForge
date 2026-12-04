@@ -95,7 +95,7 @@ public static class TtpfDecoder
         if (skipped != 0)
         {
             mip = store.BestMip(texture)
-                ?? throw new NotSupportedException($"{skipped} bytes in BCPack chunks, no mip outside them (Xbox hardware codec).");
+                ?? throw new NotSupportedException($"{skipped} bytes in BCPack chunks, no mip outside them (hardware BCPack codec).");
         }
         return (data, mip);
     }
