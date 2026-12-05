@@ -209,7 +209,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         {
             if (File.Exists(SettingsPath))
                 _folderPath = File.ReadAllText(SettingsPath).Trim();
-            _isDark = File.Exists(ThemePath) && File.ReadAllText(ThemePath).Trim() == "dark";
+            _isDark = !File.Exists(ThemePath) || !string.Equals(File.ReadAllText(ThemePath).Trim(), "light", StringComparison.OrdinalIgnoreCase);
             if (File.Exists(ViewModePath))
             {
                 var vmMode = File.ReadAllText(ViewModePath).Trim();
@@ -784,7 +784,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private string _sortColumn = "Name";
     [ObservableProperty] private bool _sortDescending;
-    [ObservableProperty] private bool _isDark;
+    [ObservableProperty] private bool _isDark = true;
 
     [ObservableProperty] private bool _autoFitColumns;
     [ObservableProperty] private bool _showNumberColumn = true;

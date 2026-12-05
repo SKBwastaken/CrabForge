@@ -41,6 +41,38 @@ public class RadioCatalogTests
     }
 
     [Fact]
+    public void Resolves_catalog_names_by_recording_offset_and_stream_id()
+    {
+        const string json = """
+            {
+              "names": [
+                { "hash32": "0x1234ABCD", "title": "TEST_TITLE", "artist": "TEST_ARTIST" },
+                { "hash32": "0x22222222", "title": "SOLO_TITLE", "artist": "" }
+              ],
+              "recordings": [
+                { "archive": "test.rpf", "offset": 4096, "role": "music", "hash_b": "0x1234ABCD" },
+                { "archive": "test.rpf", "offset": 8192, "role": "music", "hash_b": "0x22222222" },
+                { "archive": "test.rpf", "offset": 12288, "role": "non-song", "native_name": "MUSIC_BED" }
+              ],
+              "stations": [
+                { "key": "test_station", "name": "Test Station", "kind": "music", "members": [4096, 8192, 12288] }
+              ]
+            }
+            """;
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+        var catalog = RadioCatalogData.TryParse(stream);
+
+        Assert.NotNull(catalog);
+        Assert.Equal("TEST_ARTIST - TEST_TITLE", catalog!.ResolveName("test.rpf", 4096));
+        Assert.Equal("SOLO_TITLE (Test Station)", catalog.ResolveName("test.rpf", 8192));
+        Assert.Equal("Music Bed (Test Station)", catalog.ResolveName("test.rpf", 12288));
+        Assert.Null(catalog.ResolveName("test.rpf", 16384));
+        Assert.Equal("TEST_ARTIST - TEST_TITLE", catalog.ResolveStreamName(0x1234ABCD));
+        Assert.Null(catalog.ResolveStreamName(0));
+    }
+
+    [Fact]
     public void Rejects_incomplete_catalog_shape()
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("""{"names":[]}"""));

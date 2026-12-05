@@ -2,6 +2,7 @@
 
 using System.IO;
 using System.Text.Json;
+using RageForge.Core.Audio;
 using RageForge.Core.Index;
 using RageForge.Core.Video;
 
@@ -21,13 +22,21 @@ public sealed record TagPack(
     Dictionary<string, string>? Colors,
     Dictionary<string, string>? Notes,
     List<TagPreset>? Presets,
-    Dictionary<string, TagPackTranscript>? Transcripts = null);
+    Dictionary<string, TagPackTranscript>? Transcripts = null,
+    JsonElement? Radio = null);
 
 public static class TagPackService
 {
     public const int CurrentFormatVersion = 1;
+    public const string RadioPackFormat = "crabforge-radio-pack-v1";
 
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
+
+    private static string AppDataDir => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "RageForge");
+
+    private static string RadioTranscriptsPath => Path.Combine(AppDataDir, "radio_transcripts.json");
 
     public static TagPack BuildExport(
         FavoritesStore store,
@@ -37,7 +46,9 @@ public static class TagPackService
         bool includeNotes,
         bool includePresets,
         IReadOnlySet<string>? allowedKeys = null,
-        string? name = null)
+        string? name = null,
+        bool includeTranscripts = false,
+        bool includeRadio = false)
     {
         static Dictionary<string, string>? Filter(Dictionary<string, string> source, IReadOnlySet<string>? allowed)
         {
@@ -59,7 +70,191 @@ public static class TagPackService
             includeLabels ? Filter(store.GetAllLabelsSnapshot(), allowedKeys) : null,
             includeColors ? Filter(store.GetAllColorsSnapshot(), allowedKeys) : null,
             includeNotes ? Filter(store.GetAllNotesSnapshot(), allowedKeys) : null,
-            includePresets && presets.Presets.Count > 0 ? [.. presets.Presets] : null);
+            includePresets && presets.Presets.Count > 0 ? [.. presets.Presets] : null,
+            includeTranscripts ? BuildLocalTranscriptsSection() : null,
+            includeRadio ? BuildLocalRadioSection() : null);
+    }
+
+    public static int GetLocalTranscriptsCount()
+    {
+        return BuildLocalTranscriptsSection()?.Count ?? 0;
+    }
+
+    public static Dictionary<string, TagPackTranscript>? BuildLocalTranscriptsSection()
+    {
+        var result = new Dictionary<string, TagPackTranscript>(StringComparer.Ordinal);
+
+        // 1. Include any transcripts from enabled installed tag packs
+        foreach (var (k, t) in TagPackOverlayStore.Shared.GetAllTranscriptsSnapshot())
+            result[k] = t;
+
+        // 2. Overlay local video_transcripts.json if present
+        try
+        {
+            string localPath = VideoTranscriptStore.DefaultPath;
+            if (File.Exists(localPath))
+            {
+                var fromFile = ParseVideoTranscriptsFile(File.ReadAllText(localPath));
+                if (fromFile is not null)
+                {
+                    foreach (var (k, t) in fromFile)
+                        result[k] = t;
+                }
+            }
+        }
+        catch { }
+
+        return result.Count > 0 ? result : null;
+    }
+
+    public static (bool HasAny, string Summary) GetLocalRadioSummary()
+    {
+        var parts = new List<string>();
+        if (File.Exists(RadioCatalogStore.UserCatalogPath)) parts.Add("catalog");
+        if (File.Exists(RadioHostLinksData.DefaultPath)) parts.Add("intros/outros");
+        if (File.Exists(RadioHostLinksData.DefaultCorrelationsPath)) parts.Add("ads/stingers/news");
+        if (File.Exists(RadioTranscriptsPath)) parts.Add("transcripts");
+        return (parts.Count > 0, string.Join(" + ", parts));
+    }
+
+    public static (bool HasAny, string Summary) DescribeRadioSection(JsonElement radio)
+    {
+        if (radio.ValueKind != JsonValueKind.Object)
+            return (false, string.Empty);
+
+        var parts = new List<string>();
+        if (radio.TryGetProperty("catalog", out var catEl) && catEl.ValueKind == JsonValueKind.Object)
+            parts.Add("catalog");
+        if (radio.TryGetProperty("host_links", out var linksEl) && linksEl.ValueKind == JsonValueKind.Object)
+            parts.Add("intros/outros");
+        if (radio.TryGetProperty("correlations", out var corrEl) && corrEl.ValueKind == JsonValueKind.Object)
+            parts.Add("ads/stingers/news");
+        if (radio.TryGetProperty("transcripts", out var trEl) && trEl.ValueKind == JsonValueKind.Object)
+            parts.Add("transcripts");
+        return (parts.Count > 0, string.Join(" + ", parts));
+    }
+
+    public static JsonElement? BuildLocalRadioSection()
+    {
+        var sections = new (string Prop, string Path)[]
+        {
+            ("catalog", RadioCatalogStore.UserCatalogPath),
+            ("host_links", RadioHostLinksData.DefaultPath),
+            ("correlations", RadioHostLinksData.DefaultCorrelationsPath),
+            ("transcripts", RadioTranscriptsPath),
+        };
+
+        using var ms = new MemoryStream();
+        using var writer = new Utf8JsonWriter(ms);
+        writer.WriteStartObject();
+        writer.WriteString("format", RadioPackFormat);
+
+        int count = 0;
+        foreach (var (prop, path) in sections)
+        {
+            if (!File.Exists(path)) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                writer.WritePropertyName(prop);
+                doc.RootElement.WriteTo(writer);
+                count++;
+            }
+            catch { }
+        }
+
+        writer.WriteEndObject();
+        writer.Flush();
+
+        if (count == 0) return null;
+        using var outDoc = JsonDocument.Parse(ms.ToArray());
+        return outDoc.RootElement.Clone();
+    }
+
+    public static async Task<(RadioCatalogData? Catalog, List<string> Parts)> ApplyRadioImportAsync(JsonElement radio)
+    {
+        var parts = new List<string>();
+        RadioCatalogData? importedCatalog = null;
+        if (radio.ValueKind != JsonValueKind.Object)
+            return (null, parts);
+
+        Directory.CreateDirectory(AppDataDir);
+
+        if (radio.TryGetProperty("catalog", out var catEl) && catEl.ValueKind == JsonValueKind.Object)
+        {
+            await File.WriteAllTextAsync(RadioCatalogStore.UserCatalogPath, catEl.GetRawText());
+            importedCatalog = RadioCatalogStore.ImportFromFile(RadioCatalogStore.UserCatalogPath);
+            parts.Add("catalog");
+        }
+        if (radio.TryGetProperty("host_links", out var linksEl) && linksEl.ValueKind == JsonValueKind.Object)
+        {
+            await File.WriteAllTextAsync(RadioHostLinksData.DefaultPath, linksEl.GetRawText());
+            parts.Add("intros/outros");
+        }
+        if (radio.TryGetProperty("correlations", out var corrEl) && corrEl.ValueKind == JsonValueKind.Object)
+        {
+            await File.WriteAllTextAsync(RadioHostLinksData.DefaultCorrelationsPath, corrEl.GetRawText());
+            parts.Add("ads/stingers/news");
+        }
+        if (radio.TryGetProperty("transcripts", out var trEl) && trEl.ValueKind == JsonValueKind.Object)
+        {
+            await File.WriteAllTextAsync(RadioTranscriptsPath, trEl.GetRawText());
+            RadioTranscriptStore.Reload();
+            parts.Add("transcripts");
+        }
+
+        return (importedCatalog, parts);
+    }
+
+    private static Dictionary<string, TagPackTranscript>? ParseVideoTranscriptsFile(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("videos", out var videosEl)
+            || videosEl.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+        var parsed = VideoTranscriptStore.TryParse(ms);
+        if (parsed is null || parsed.Count == 0)
+            return null;
+
+        var transcripts = new Dictionary<string, TagPackTranscript>(StringComparer.Ordinal);
+        foreach (var row in videosEl.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Object) continue;
+            string vid = row.TryGetProperty("video_id", out var vidEl) && vidEl.ValueKind == JsonValueKind.String
+                ? vidEl.GetString()?.Trim() ?? string.Empty : string.Empty;
+            if (!VideoTranscriptStore.TryExtractOffset(vid, out ulong off)) continue;
+            var entry = parsed.TryGetByOffset(off);
+            if (entry is null || !entry.HasSpeech || string.IsNullOrWhiteSpace(entry.PrimaryEnglishText))
+                continue;
+            transcripts[$"0x{off:x}"] = new TagPackTranscript(
+                entry.DetectedLanguage,
+                entry.Transcript,
+                entry.HasEnglishTranslation ? entry.TranscriptEnglish : null,
+                entry.Keywords.Count > 0 ? [.. entry.Keywords] : null,
+                entry.DurationSeconds);
+        }
+
+        return transcripts.Count > 0 ? transcripts : null;
+    }
+
+    private static JsonElement WrapRadioSection(string sectionName, JsonElement sectionValue)
+    {
+        using var ms = new MemoryStream();
+        using var writer = new Utf8JsonWriter(ms);
+        writer.WriteStartObject();
+        writer.WriteString("format", RadioPackFormat);
+        writer.WritePropertyName(sectionName);
+        sectionValue.WriteTo(writer);
+        writer.WriteEndObject();
+        writer.Flush();
+        using var doc = JsonDocument.Parse(ms.ToArray());
+        return doc.RootElement.Clone();
     }
 
     public static void SaveToFile(string path, TagPack pack)
@@ -72,40 +267,65 @@ public static class TagPackService
         var json = File.ReadAllText(path);
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
-        if (root.ValueKind == JsonValueKind.Object
-            && root.TryGetProperty("videos", out var videosEl)
-            && videosEl.ValueKind == JsonValueKind.Array)
+        if (root.ValueKind != JsonValueKind.Object)
+            return null;
+
+        string fallbackName = Path.GetFileNameWithoutExtension(path).Trim();
+
+        // 1. Standalone video_transcripts.json
+        if (root.TryGetProperty("videos", out var videosEl) && videosEl.ValueKind == JsonValueKind.Array)
         {
-            using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
-            var parsed = VideoTranscriptStore.TryParse(ms);
-            if (parsed is null || parsed.Count == 0)
+            var transcripts = ParseVideoTranscriptsFile(json);
+            if (transcripts is null || transcripts.Count == 0)
                 return null;
-
-            var transcripts = new Dictionary<string, TagPackTranscript>(StringComparer.Ordinal);
-            foreach (var row in videosEl.EnumerateArray())
-            {
-                if (row.ValueKind != JsonValueKind.Object) continue;
-                string vid = row.TryGetProperty("video_id", out var vidEl) && vidEl.ValueKind == JsonValueKind.String
-                    ? vidEl.GetString()?.Trim() ?? string.Empty : string.Empty;
-                if (!VideoTranscriptStore.TryExtractOffset(vid, out ulong off)) continue;
-                var entry = parsed.TryGetByOffset(off);
-                if (entry is null || !entry.HasSpeech || string.IsNullOrWhiteSpace(entry.PrimaryEnglishText))
-                    continue;
-                transcripts[$"0x{off:x}"] = new TagPackTranscript(
-                    entry.DetectedLanguage,
-                    entry.Transcript,
-                    entry.HasEnglishTranslation ? entry.TranscriptEnglish : null,
-                    entry.Keywords.Count > 0 ? [.. entry.Keywords] : null,
-                    entry.DurationSeconds);
-            }
-
-            string name = Path.GetFileNameWithoutExtension(path).Trim();
-            if (name.Equals("video_transcripts", StringComparison.OrdinalIgnoreCase))
-                name = "Video Transcripts";
+            string name = fallbackName.Equals("video_transcripts", StringComparison.OrdinalIgnoreCase)
+                ? "Video Transcripts"
+                : fallbackName;
             return new TagPack(CurrentFormatVersion, name, null, null, null, null, transcripts);
         }
 
-        return JsonSerializer.Deserialize<TagPack>(json);
+        // 2. Standalone CrabForge Radio Pack (crabforge-radio-pack-v1)
+        if (root.TryGetProperty("format", out var fmtEl)
+            && fmtEl.ValueKind == JsonValueKind.String
+            && string.Equals(fmtEl.GetString(), RadioPackFormat, StringComparison.OrdinalIgnoreCase))
+        {
+            var radioEl = root.Clone();
+            if (!DescribeRadioSection(radioEl).HasAny)
+                return null;
+            return new TagPack(CurrentFormatVersion, string.IsNullOrEmpty(fallbackName) ? "Radio Pack" : fallbackName, null, null, null, null, null, radioEl);
+        }
+
+        // 3. Standalone radio_host_links.json
+        if (root.TryGetProperty("links", out var linksEl) && linksEl.ValueKind == JsonValueKind.Array)
+        {
+            return new TagPack(CurrentFormatVersion, "Radio Host Links", null, null, null, null, null, WrapRadioSection("host_links", root));
+        }
+
+        // 4. Standalone radio_correlations.json
+        if (root.TryGetProperty("matches", out var matchesEl) && matchesEl.ValueKind == JsonValueKind.Array)
+        {
+            return new TagPack(CurrentFormatVersion, "Radio Correlations", null, null, null, null, null, WrapRadioSection("correlations", root));
+        }
+
+        // 5. Standalone radio_catalog.json
+        if ((root.TryGetProperty("stations", out var stEl) && (stEl.ValueKind == JsonValueKind.Object || stEl.ValueKind == JsonValueKind.Array))
+            || (root.TryGetProperty("recordings", out var recEl) && (recEl.ValueKind == JsonValueKind.Object || recEl.ValueKind == JsonValueKind.Array)))
+        {
+            return new TagPack(CurrentFormatVersion, "Radio Catalog", null, null, null, null, null, WrapRadioSection("catalog", root));
+        }
+
+        // 6. Standard or unified TagPack JSON
+        var pack = JsonSerializer.Deserialize<TagPack>(json);
+        if (pack is null)
+            return null;
+
+        bool hasContent = (pack.Labels?.Count ?? 0) > 0
+            || (pack.Colors?.Count ?? 0) > 0
+            || (pack.Notes?.Count ?? 0) > 0
+            || (pack.Presets?.Count ?? 0) > 0
+            || (pack.Transcripts?.Count ?? 0) > 0
+            || (pack.Radio is { } r && DescribeRadioSection(r).HasAny);
+        return hasContent ? pack : null;
     }
 
     public static (int Labels, int Colors, int Notes, int Presets) ApplyImport(
@@ -407,6 +627,28 @@ public sealed class TagPackOverlayStore
         {
             lock (_gate) return _packs.Any(p => p.TranscriptsByOffset.Count > 0);
         }
+    }
+
+    public Dictionary<string, TagPackTranscript> GetAllTranscriptsSnapshot()
+    {
+        var result = new Dictionary<string, TagPackTranscript>(StringComparer.Ordinal);
+        lock (_gate)
+        {
+            foreach (var pack in _packs)
+            {
+                if (!pack.Info.Enabled) continue;
+                foreach (var (off, entry) in pack.TranscriptsByOffset)
+                {
+                    result[$"0x{off:x}"] = new TagPackTranscript(
+                        entry.DetectedLanguage,
+                        entry.Transcript,
+                        entry.HasEnglishTranslation ? entry.TranscriptEnglish : null,
+                        entry.Keywords.Count > 0 ? [.. entry.Keywords] : null,
+                        entry.DurationSeconds);
+                }
+            }
+        }
+        return result;
     }
 
     public InstalledTagPackInfo InstallPack(

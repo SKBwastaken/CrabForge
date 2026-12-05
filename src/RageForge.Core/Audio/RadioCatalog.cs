@@ -19,9 +19,88 @@ public sealed record RadioCatalogStation(string Key, string Name, string Kind, I
 
 public sealed class RadioCatalogData
 {
+    private Dictionary<uint, string>? _streamNames;
+    private Dictionary<ulong, string>? _stationNamesByOffset;
+
     public required IReadOnlyDictionary<uint, RadioCatalogName> NamesByHash { get; init; }
     public required IReadOnlyDictionary<(string Archive, ulong Offset), RadioCatalogRecording> RecordingsByOffset { get; init; }
     public required IReadOnlyList<RadioCatalogStation> Stations { get; init; }
+
+    public string? ResolveName(string archive, ulong offset)
+    {
+        if (string.IsNullOrWhiteSpace(archive) || offset == 0)
+            return null;
+        return RecordingsByOffset.TryGetValue((archive, offset), out var recording)
+            ? FormatName(recording)
+            : null;
+    }
+
+    public string? ResolveStreamName(uint streamId)
+    {
+        if (streamId == 0)
+            return null;
+        var names = _streamNames ??= BuildStreamNames();
+        return names.TryGetValue(streamId, out string? name) ? name : null;
+    }
+
+    private Dictionary<uint, string> BuildStreamNames()
+    {
+        var names = new Dictionary<uint, string>();
+        foreach (var recording in RecordingsByOffset.Values)
+        {
+            if (recording.HashB is not uint hash)
+                continue;
+            uint streamId = hash & 0x1FFF_FFFFu;
+            if (streamId == 0)
+                continue;
+            if (FormatName(recording) is { Length: > 0 } name)
+                names.TryAdd(streamId, name);
+        }
+        return names;
+    }
+
+    private string? FormatName(RadioCatalogRecording recording)
+    {
+        string title = string.Empty;
+        string artist = string.Empty;
+        string station = string.Empty;
+        if (recording.HashB is uint hash && NamesByHash.TryGetValue(hash, out var credit))
+        {
+            title = credit.Title.Trim();
+            artist = credit.Artist.Trim();
+            station = credit.Station.Trim();
+        }
+
+        if (title.Length == 0)
+            title = RadioMetadata.FormatStationName(recording.NativeName);
+        if (title.Length == 0 && !string.IsNullOrWhiteSpace(recording.ForSong))
+            title = RadioMetadata.FormatStationName(recording.ForSong);
+        if (title.Length == 0)
+            return null;
+
+        if (artist.Length > 0)
+            return $"{artist} - {title}";
+
+        if (station.Length == 0)
+        {
+            var stations = _stationNamesByOffset ??= BuildStationNames();
+            if (stations.TryGetValue(recording.Offset, out string? stationName))
+                station = stationName;
+        }
+
+        return station.Length > 0 ? $"{title} ({station})" : title;
+    }
+
+    private Dictionary<ulong, string> BuildStationNames()
+    {
+        var names = new Dictionary<ulong, string>();
+        foreach (var station in Stations)
+        {
+            foreach (ulong member in station.Members)
+                names.TryAdd(member, station.Name);
+        }
+        return names;
+    }
 
     public static RadioCatalogData? TryParse(Stream stream)
     {

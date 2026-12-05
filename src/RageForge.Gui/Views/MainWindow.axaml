@@ -32,12 +32,14 @@
             <MenuItem Header="_File">
                 <MenuItem Header="_Open Game Folder..." Name="MenuOpenFolder" InputGesture="Ctrl+O" HotKey="Ctrl+O" />
                 <Separator />
+                <MenuItem Header="Export All _Textures..." Name="MenuExportTextures" />
+                <Separator />
                 <MenuItem Header="E_xit" Name="MenuExit" />
             </MenuItem>
             <MenuItem Header="_Edit">
                 <MenuItem Header="_Open" Name="MenuOpen" InputGesture="Enter" />
                 <MenuItem Header="Re_veal in Archive" Name="MenuRevealInArchive" />
-                <MenuItem Header="_Find in List (Jump)..." Name="MenuFindInList" InputGesture="Ctrl+G" />
+                <MenuItem Header="_Find in List" Name="MenuFindInList" InputGesture="Ctrl+G" />
                 <MenuItem Header="_Extract to Folder..." Name="MenuExtract" InputGesture="Ctrl+E" HotKey="Ctrl+E" />
                 <MenuItem Header="_Batch Export Converted..." Name="MenuBatchExport" />
                 <Separator />
@@ -55,8 +57,6 @@
             <MenuItem Header="_View">
                 <MenuItem Header="_Dark Theme" ToggleType="CheckBox" IsChecked="{Binding IsDark}" />
                 <MenuItem Header="_Columns">
-                    <MenuItem Header="_Auto-fit Columns" ToggleType="CheckBox" IsChecked="{Binding AutoFitColumns}" />
-                    <Separator />
                     <MenuItem Header="_#" ToggleType="CheckBox" IsChecked="{Binding ShowNumberColumn}" />
                     <MenuItem Header="_Type" ToggleType="CheckBox" IsChecked="{Binding ShowTypeColumn}" />
                     <MenuItem Header="_Size" ToggleType="CheckBox" IsChecked="{Binding ShowSizeColumn}" />
@@ -65,50 +65,6 @@
                     <MenuItem Header="_Reset Columns" Command="{Binding ResetColumnsCommand}" />
                 </MenuItem>
                 <MenuItem Header="Custom _Tags" Name="MenuTagVisibility" />
-                <MenuItem Header="Hover _Preview Size">
-                    <MenuItem Header="_Small (140 px)" ToggleType="Radio" GroupName="HoverPreviewSize"
-                              IsChecked="{Binding IsPreviewSmall, Mode=OneWay}"
-                              Command="{Binding SetHoverPreviewSizeCommand}" CommandParameter="140" />
-                    <MenuItem Header="_Medium (200 px)" ToggleType="Radio" GroupName="HoverPreviewSize"
-                              IsChecked="{Binding IsPreviewMedium, Mode=OneWay}"
-                              Command="{Binding SetHoverPreviewSizeCommand}" CommandParameter="200" />
-                    <MenuItem Header="_Large (280 px)" ToggleType="Radio" GroupName="HoverPreviewSize"
-                              IsChecked="{Binding IsPreviewLarge, Mode=OneWay}"
-                              Command="{Binding SetHoverPreviewSizeCommand}" CommandParameter="280" />
-                    <MenuItem Header="_Extra Large (360 px)" ToggleType="Radio" GroupName="HoverPreviewSize"
-                              IsChecked="{Binding IsPreviewXLarge, Mode=OneWay}"
-                              Command="{Binding SetHoverPreviewSizeCommand}" CommandParameter="360" />
-                </MenuItem>
-                <MenuItem Header="_Accent Color">
-                    <MenuItem Header="_Blue (Default)" ToggleType="Radio" GroupName="AccentColor"
-                              IsChecked="{Binding IsAccentBlue, Mode=OneWay}"
-                              Command="{Binding SetAccentColorCommand}" CommandParameter="#3B82F6" />
-                    <MenuItem Header="Crab _Coral" ToggleType="Radio" GroupName="AccentColor"
-                              IsChecked="{Binding IsAccentCoral, Mode=OneWay}"
-                              Command="{Binding SetAccentColorCommand}" CommandParameter="#EF4444" />
-                    <MenuItem Header="_Emerald" ToggleType="Radio" GroupName="AccentColor"
-                              IsChecked="{Binding IsAccentEmerald, Mode=OneWay}"
-                              Command="{Binding SetAccentColorCommand}" CommandParameter="#10B981" />
-                    <MenuItem Header="_Violet" ToggleType="Radio" GroupName="AccentColor"
-                              IsChecked="{Binding IsAccentViolet, Mode=OneWay}"
-                              Command="{Binding SetAccentColorCommand}" CommandParameter="#8B5CF6" />
-                    <MenuItem Header="_Amber" ToggleType="Radio" GroupName="AccentColor"
-                              IsChecked="{Binding IsAccentAmber, Mode=OneWay}"
-                              Command="{Binding SetAccentColorCommand}" CommandParameter="#F59E0B" />
-                    <MenuItem Header="_Teal" ToggleType="Radio" GroupName="AccentColor"
-                              IsChecked="{Binding IsAccentTeal, Mode=OneWay}"
-                              Command="{Binding SetAccentColorCommand}" CommandParameter="#14B8A6" />
-                    <MenuItem Header="_Pink" ToggleType="Radio" GroupName="AccentColor"
-                              IsChecked="{Binding IsAccentPink, Mode=OneWay}"
-                              Command="{Binding SetAccentColorCommand}" CommandParameter="#EC4899" />
-                    <MenuItem Header="_Cyan" ToggleType="Radio" GroupName="AccentColor"
-                              IsChecked="{Binding IsAccentCyan, Mode=OneWay}"
-                              Command="{Binding SetAccentColorCommand}" CommandParameter="#06B6D4" />
-                    <Separator />
-                    <MenuItem Header="_Gaming." ToggleType="Radio" GroupName="AccentColor"
-                              IsChecked="{Binding IsAccentGaming, Mode=OneWay}"
-                              Command="{Binding SetAccentColorCommand}" CommandParameter="GAMING" />
-                </MenuItem>
                 <Separator />
                 <MenuItem Header="_Time of Day">
                     <MenuItem Header="_Dawn" ToggleType="Radio" GroupName="TimeOfDay" IsChecked="{Binding World.IsDawn, Mode=OneWay}"
@@ -130,16 +86,7 @@
                 <MenuItem Header="_Build / Update Index" Command="{Binding BuildIndexCommand}" />
                 <MenuItem Header="_Cancel Indexing" Command="{Binding CancelIndexCommand}" />
             </MenuItem>
-            <MenuItem Header="_Tools">
-                <MenuItem Header="Export All _Textures..." Name="MenuExportTextures" />
-                <MenuItem Header="Load _Hash Names..." Name="MenuLoadHashNames" />
-                <MenuItem Header="Setup _RAD Video Tools (Bink)..." Name="MenuRadVideoSetup" />
-                <Separator />
-                <MenuItem Header="Tag _Packs &amp; Labels..." Name="MenuToolsTagPacks" />
-                <Separator />
-                <MenuItem Header="Clear _Thumbnail Cache" Name="MenuClearThumbCache" />
-            </MenuItem>
-            <MenuItem Header="_Settings" Name="MenuSettingsDirect" />
+            <MenuItem Header="_Settings..." Name="MenuSettingsDirect" />
         </Menu>
 
         <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
@@ -190,7 +137,7 @@
                 </ToggleButton>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" IsVisible="{Binding !IsExplorerMode}">
-                <Button Classes="compact" Background="#1F6F3D" Foreground="White"
+                <Button Classes="compact" Background="{DynamicResource RfSuccess}" Foreground="White"
                         Command="{Binding InstallUpdateCommand}" IsVisible="{Binding HasUpdate}" ToolTip.Tip="{Binding UpdateTip}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <TextBlock Classes="icon" Text="&#xE896;" Foreground="White" />
@@ -202,11 +149,8 @@
                         ToolTip.Tip="Open downloaded update folder">
                     <TextBlock Classes="icon" Text="&#xE8B7;" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Button>
-                <Button Classes="tool" Command="{Binding ToggleThemeCommand}" ToolTip.Tip="{Binding ThemeTip}">
-                    <TextBlock Classes="icon" Text="{Binding ThemeGlyph}" />
-                </Button>
             </StackPanel>
-            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,260,Auto,Auto,Auto" IsVisible="{Binding IsExplorerMode}">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,260,Auto,Auto" IsVisible="{Binding IsExplorerMode}">
                 <Button Grid.Column="0" Classes="tool" Command="{Binding BackCommand}" ToolTip.Tip="Back (Alt+Left)">
                     <TextBlock Classes="icon" Text="&#xE72B;" />
                 </Button>
@@ -228,7 +172,7 @@
                 <Button Grid.Column="7" Classes="compact" Margin="6,0,0,0" Command="{Binding GlobalSearchCommand}"
                         Content="Search All" ToolTip.Tip="Search every indexed file by name" />
                 <StackPanel Grid.Column="8" Orientation="Horizontal" Spacing="4" Margin="6,0,0,0" IsVisible="{Binding HasUpdate}">
-                    <Button Classes="compact" Background="#1F6F3D" Foreground="White"
+                    <Button Classes="compact" Background="{DynamicResource RfSuccess}" Foreground="White"
                             Command="{Binding InstallUpdateCommand}" ToolTip.Tip="{Binding UpdateTip}">
                         <StackPanel Orientation="Horizontal" Spacing="5">
                             <TextBlock Classes="icon" Text="&#xE896;" Foreground="White" />
@@ -241,10 +185,6 @@
                         <TextBlock Classes="icon" Text="&#xE8B7;" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Button>
                 </StackPanel>
-                <Button Grid.Column="9" Classes="tool" Margin="2,0,0,0" Command="{Binding ToggleThemeCommand}"
-                        ToolTip.Tip="{Binding ThemeTip}">
-                    <TextBlock Classes="icon" Text="{Binding ThemeGlyph}" />
-                </Button>
             </Grid>
             </DockPanel>
         </Border>
@@ -319,7 +259,7 @@
             <DockPanel Grid.Column="0" Background="{DynamicResource RfSurface}">
                 <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="8">
                     <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="accent"
-                            Command="{Binding LoadWorldCommand}" Content="Load world" ToolTip.Tip="Fly over the whole map; detail loads as you get closer" />
+                            Command="{Binding LoadWorldCommand}" Content="Load World" ToolTip.Tip="Fly over the whole map; detail loads as you get closer" />
                     <TextBox Text="{Binding Search}" PlaceholderText="Search places (house, gas, interior...)" />
                     <Grid ColumnDefinitions="*,6,*">
                         <ComboBox Grid.Column="0" HorizontalAlignment="Stretch" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}"
@@ -329,7 +269,7 @@
                     </Grid>
                     <Grid ColumnDefinitions="*,6,Auto">
                         <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                Command="{Binding LoadSelectedCommand}" Content="Load selected" />
+                                Command="{Binding LoadSelectedCommand}" Content="Load Selected" />
                         <Button Grid.Column="2" Command="{Binding CancelLoadCommand}" Content="Cancel" IsEnabled="{Binding IsLoading}" />
                     </Grid>
                 </StackPanel>
@@ -351,21 +291,21 @@
             <Panel Grid.Column="2" Background="{DynamicResource RfViewport}">
                 <c:ModelViewport Name="WorldViewport" Scene="{Binding Scene}" SceneFocus="{Binding Focus}"
                                  TimeOfDay="{Binding TimeOfDay}" ShowWater="{Binding ShowWater}" />
-                <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="8" Padding="8,3" CornerRadius="3"
-                        Background="#80000000" IsHitTestVisible="False">
-                    <TextBlock Name="WorldStats" Foreground="#E0FFFFFF" FontFamily="{StaticResource RfMono}" FontSize="11" />
+                <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="8" Padding="8,3" CornerRadius="4"
+                        Background="{DynamicResource RfOverlayBgSoft}" IsHitTestVisible="False">
+                    <TextBlock Name="WorldStats" Foreground="{DynamicResource RfOverlayFg}" FontFamily="{StaticResource RfMono}" FontSize="11" />
                 </Border>
                 <ToggleButton Name="WorldFirstPersonToggle" Classes="pill" Content="First Person (F)"
                               VerticalAlignment="Top" HorizontalAlignment="Right" Margin="8" Height="26"
                               ToolTip.Tip="Toggle First-Person fly camera (F) · WASD move · Space up · Ctrl down · Shift faster · Wheel speed · Esc release mouse" />
                 <ProgressBar IsVisible="{Binding IsLoading}" IsIndeterminate="True" Width="220" Height="4" MinHeight="4"
                              VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,12,0,0" />
-                <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Background="#99000000" Padding="10,5" IsHitTestVisible="False">
+                <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Background="{DynamicResource RfOverlayBg}" Padding="10,5" IsHitTestVisible="False">
                     <StackPanel>
                         <TextBlock Text="{Binding SceneInfo}" Foreground="White" TextTrimming="CharacterEllipsis" />
                         <TextBlock Name="WorldControlsHint"
                                    Text="Left drag: look · Right drag: pan · Wheel: zoom · WASD: move · E/Space: up · C: down · Shift: faster · F: First Person"
-                                   Foreground="#B0FFFFFF" FontSize="11" />
+                                   Foreground="{DynamicResource RfOverlayFgMuted}" FontSize="11" />
                     </StackPanel>
                 </Border>
             </Panel>
@@ -380,7 +320,7 @@
                     <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}"
                               ToolTip.Tip="Show people, animals or both" />
                     <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Name="PedExportButton" Content="Export .glb" IsEnabled="{Binding HasMeshes}" />
+                            Name="PedExportButton" Content="Export GLB..." IsEnabled="{Binding HasMeshes}" />
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding ListInfo}" Foreground="{DynamicResource RfSubtle}" Margin="8,4" />
                 <ListBox Name="PedList" ItemsSource="{Binding Peds}" SelectedItem="{Binding SelectedPed}" Classes="details"
@@ -404,16 +344,16 @@
                 <!-- Peds Floating Layers Checklist -->
                 <Border VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="10,0,10,48"
                         Width="260" MaxHeight="260" CornerRadius="6"
-                        Background="#E61E1E1E" BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
+                        Background="{DynamicResource RfOverlayPanel}" BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
                         IsVisible="{Binding ShowLayers}">
                     <DockPanel>
                         <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="8,5">
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                                 <TextBlock Grid.Column="0" Text="{Binding LayersButtonText}" Foreground="White"
                                            FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Classes="compact" Content="All" Height="20" Padding="6,0" FontSize="10"
+                                <Button Grid.Column="1" Classes="compact" Content="All" Height="20" Padding="6,0" FontSize="11"
                                         Command="{Binding ShowAllLayersCommand}" />
-                                <Button Grid.Column="2" Classes="compact" Content="None" Height="20" Padding="6,0" FontSize="10"
+                                <Button Grid.Column="2" Classes="compact" Content="None" Height="20" Padding="6,0" FontSize="11"
                                         Command="{Binding HideAllLayersCommand}" />
                             </Grid>
                         </Border>
@@ -425,9 +365,9 @@
                                             <CheckBox Grid.Column="0" IsChecked="{Binding IsVisible}" VerticalAlignment="Center" />
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Label}" Foreground="White" FontSize="11" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Subtitle}" Foreground="#A0FFFFFF" FontSize="10" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource RfOverlayFgMuted}" FontSize="11" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
-                                            <Button Grid.Column="2" Classes="compact" Content="Solo" Height="20" Padding="6,0" FontSize="10"
+                                            <Button Grid.Column="2" Classes="compact" Content="Solo" Height="20" Padding="6,0" FontSize="11"
                                                     Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Peds.SoloLayerCommand}"
                                                     CommandParameter="{Binding}" />
                                         </Grid>
@@ -437,12 +377,12 @@
                         </ScrollViewer>
                     </DockPanel>
                 </Border>
-                <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Background="#B3000000" Padding="10,6">
+                <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Background="{DynamicResource RfOverlayBg}" Padding="10,6">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" IsHitTestVisible="False">
                             <TextBlock Text="{Binding Info}" Foreground="White" TextTrimming="CharacterEllipsis" />
                             <TextBlock Text="Left drag: rotate · Right drag: pan · Wheel: zoom · F: First Person · Double-click: reset"
-                                       Foreground="#B0FFFFFF" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                       Foreground="{DynamicResource RfOverlayFgMuted}" FontSize="11" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                             <ToggleButton Classes="pill" Content="Fabric" IsChecked="{Binding EnableFabric}"
@@ -519,9 +459,9 @@
                                 <TextBlock Text="{Binding ActiveFilterBadge}" Foreground="White"
                                            FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </Border>
-                            <Button Grid.Column="2" Classes="compact" Content="Clear" Height="26" Margin="6,0,0,0"
+                            <Button Grid.Column="2" Classes="compact" Content="Reset Filters" Height="26" Margin="6,0,0,0"
                                     Command="{Binding ClearFiltersCommand}" IsVisible="{Binding HasActiveFilters}"
-                                    ToolTip.Tip="Clear search and type filter" />
+                                    ToolTip.Tip="Reset search and type filters" />
                             <TextBlock Grid.Column="3" Text="{Binding ListInfo}" Foreground="{DynamicResource RfSubtle}"
                                        VerticalAlignment="Center" FontSize="11" Margin="10,0,0,0" />
                         </Grid>
@@ -617,7 +557,7 @@
                             <ContextMenu>
                                 <MenuItem Header="Open" Name="ModelCtxOpen" FontWeight="SemiBold" />
                                 <MenuItem Header="Reveal in Archive" Name="ModelCtxRevealInArchive" />
-                                <MenuItem Header="Export .glb..." Name="ModelCtxExportGlb" />
+                                <MenuItem Header="Export GLB..." Name="ModelCtxExportGlb" />
                                 <Separator />
                                 <MenuItem Header="Rename..." Name="ModelCtxRename" />
                                 <MenuItem Header="Set Color" Name="ModelCtxColor" />
@@ -634,7 +574,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).ModelsNameColumnWidth}"
                                               ColumnDefinitions="Auto,Auto,*" ClipToBounds="True">
-                                            <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="#FFF59E0B"
+                                            <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="{DynamicResource RfWarning}"
                                                        IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" Margin="6,0,6,0" />
                                             <TextBlock Grid.Column="1" Classes="icon" Text="{Binding Glyph}" FontSize="13"
                                                        Foreground="{DynamicResource RfFileGlyph}" VerticalAlignment="Center" Margin="6,0,7,0" />
@@ -753,9 +693,9 @@
                                 <TextBlock Text="{Binding ActiveFilterBadge}" Foreground="White"
                                            FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </Border>
-                            <Button Grid.Column="2" Classes="compact" Content="Clear" Height="26" Margin="6,0,0,0"
+                            <Button Grid.Column="2" Classes="compact" Content="Reset Filters" Height="26" Margin="6,0,0,0"
                                     Command="{Binding ClearFiltersCommand}" IsVisible="{Binding HasActiveFilters}"
-                                    ToolTip.Tip="Clear search and format filter" />
+                                    ToolTip.Tip="Reset search and format filters" />
                             <TextBlock Grid.Column="3" Text="{Binding ListInfo}" Foreground="{DynamicResource RfSubtle}"
                                        VerticalAlignment="Center" FontSize="11" Margin="10,0,0,0" />
                         </Grid>
@@ -850,7 +790,7 @@
                         <ListBox.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Open in Viewer" Name="TextureCtxOpen" FontWeight="SemiBold" />
-                                <MenuItem Header="Export .png..." Name="TextureCtxExportPng" />
+                                <MenuItem Header="Export PNG..." Name="TextureCtxExportPng" />
                                 <MenuItem Header="Reveal in Archive" Name="TextureCtxRevealInArchive" />
                                 <Separator />
                                 <MenuItem Header="Rename..." Name="TextureCtxRename" />
@@ -869,7 +809,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).TexturesNameColumnWidth}"
                                               ColumnDefinitions="Auto,Auto,*" ClipToBounds="True">
-                                            <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="#FFF59E0B"
+                                            <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="{DynamicResource RfWarning}"
                                                        IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" Margin="6,0,4,0" />
                                             <TextBlock Grid.Column="1" Classes="icon" Text="{Binding Glyph}" FontSize="13"
                                                        Foreground="{DynamicResource RfFileGlyph}" VerticalAlignment="Center" Margin="6,0,7,0" />
@@ -918,7 +858,7 @@
                                            VerticalAlignment="Center" />
                                 <Button Grid.Column="1" Name="TextureFavButton" Classes="tool" IsEnabled="{Binding HasSelection}"
                                         ToolTip.Tip="{Binding SelectedFavoriteTip}" Margin="6,0,0,0">
-                                    <TextBlock Classes="icon" Text="{Binding SelectedFavoriteGlyph}" Foreground="#FFF59E0B" />
+                                    <TextBlock Classes="icon" Text="{Binding SelectedFavoriteGlyph}" Foreground="{DynamicResource RfWarning}" />
                                 </Button>
                             </Grid>
                             <TextBlock Text="{Binding PreviewSubtitle}" Foreground="{DynamicResource RfSubtle}"
@@ -928,13 +868,13 @@
                                        IsVisible="{Binding PreviewMeta, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
                                 <Button Name="TextureExportPngButton" Classes="accent" Height="26" Padding="10,0"
-                                        Content="Export .png" IsEnabled="{Binding CanExportPng}"
+                                        Content="Export PNG..." IsEnabled="{Binding CanExportPng}"
                                         ToolTip.Tip="Save the currently previewed texture as a PNG image" />
                                 <Button Name="TexturePopOutButton" Classes="compact" Height="26" Padding="10,0"
                                         Content="Pop Out" IsEnabled="{Binding HasSelection}"
                                         ToolTip.Tip="Open in full Viewer window with zoom, pan, and batch tools" />
                                 <Button Name="TextureRevealButton" Classes="compact" Height="26" Padding="10,0"
-                                        Content="Reveal" IsVisible="{Binding CanRevealInArchive}"
+                                        Content="Reveal in Archive" IsVisible="{Binding CanRevealInArchive}"
                                         ToolTip.Tip="Reveal this texture resource in its archive in Explorer" />
                             </StackPanel>
                         </StackPanel>
@@ -947,12 +887,12 @@
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <TextBlock Text="Channels:" Foreground="{DynamicResource RfSubtle}" FontSize="11"
                                        VerticalAlignment="Center" Margin="0,0,4,0" />
-                            <ToggleButton Classes="pill" Content="R" Height="22" Padding="8,0" IsChecked="{Binding ChannelR}" />
-                            <ToggleButton Classes="pill" Content="G" Height="22" Padding="8,0" IsChecked="{Binding ChannelG}" />
-                            <ToggleButton Classes="pill" Content="B" Height="22" Padding="8,0" IsChecked="{Binding ChannelB}" />
-                            <ToggleButton Classes="pill" Content="A" Height="22" Padding="8,0" IsChecked="{Binding ChannelA}" />
+                            <ToggleButton Classes="pill" Content="R" Height="22" Padding="8,0" IsChecked="{Binding ChannelR}" ToolTip.Tip="Show red channel" />
+                            <ToggleButton Classes="pill" Content="G" Height="22" Padding="8,0" IsChecked="{Binding ChannelG}" ToolTip.Tip="Show green channel" />
+                            <ToggleButton Classes="pill" Content="B" Height="22" Padding="8,0" IsChecked="{Binding ChannelB}" ToolTip.Tip="Show blue channel" />
+                            <ToggleButton Classes="pill" Content="A" Height="22" Padding="8,0" IsChecked="{Binding ChannelA}" ToolTip.Tip="Show alpha channel" />
                             <Button Classes="compact" Content="Reset" Height="22" Padding="8,0"
-                                    Command="{Binding ResetChannelsCommand}" IsVisible="{Binding HasChannelFilter}" />
+                                    Command="{Binding ResetChannelsCommand}" IsVisible="{Binding HasChannelFilter}" ToolTip.Tip="Show all channels" />
                         </StackPanel>
                     </Border>
 
@@ -978,12 +918,12 @@
                     <Panel Name="TexturePreviewHost" Background="{DynamicResource RfViewport}" ClipToBounds="True">
                         <StackPanel IsVisible="{Binding !HasSelection}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                     Spacing="6" Margin="20">
-                            <TextBlock Classes="icon" Text="&#xEB9F;" FontSize="28" Foreground="#60FFFFFF"
+                            <TextBlock Classes="icon" Text="&#xEB9F;" FontSize="28" Foreground="{DynamicResource RfOverlayFgDim}"
                                        HorizontalAlignment="Center" />
-                            <TextBlock Text="Select a texture to preview" Foreground="#C0FFFFFF" FontWeight="SemiBold"
+                            <TextBlock Text="Select a texture to preview" Foreground="{DynamicResource RfOverlayFgMuted}" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" />
                             <TextBlock Text="W/S browse · A/D dictionary entries · Wheel zoom · Double-click Viewer"
-                                       Foreground="#80FFFFFF" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource RfOverlayFgDim}" FontSize="11" TextWrapping="Wrap"
                                        TextAlignment="Center" HorizontalAlignment="Center" />
                         </StackPanel>
                         <Image Name="TexturePreviewImage" Source="{Binding PreviewImage}" Stretch="Uniform" Margin="12"
@@ -994,14 +934,14 @@
                                 IsVisible="{Binding IsPreviewZoomed}"
                                 VerticalAlignment="Top" HorizontalAlignment="Left" Margin="8"
                                 Height="22" Padding="8,0" FontSize="11"
-                                Background="#A0000000" Foreground="White"
+                                Background="{DynamicResource RfOverlayBg}" Foreground="White"
                                 ToolTip.Tip="Click or double-click image to reset zoom to Fit" />
                         <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsPreviewLoading}"
                                      Width="160" Height="4" MinHeight="4"
                                      VerticalAlignment="Center" HorizontalAlignment="Center" />
-                        <Border IsVisible="{Binding HasPreviewError}" Background="#B0000000" CornerRadius="6"
+                        <Border IsVisible="{Binding HasPreviewError}" Background="{DynamicResource RfOverlayBg}" CornerRadius="6"
                                 Padding="12,8" Margin="16" VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <TextBlock Text="{Binding PreviewError}" Foreground="#F3F4F6" TextWrapping="Wrap"
+                            <TextBlock Text="{Binding PreviewError}" Foreground="{DynamicResource RfOverlayFg}" TextWrapping="Wrap"
                                        TextAlignment="Center" FontSize="12" />
                         </Border>
                     </Panel>
@@ -1020,9 +960,9 @@
                                      VerticalContentAlignment="Center" />
                             <ComboBox Grid.Column="1" ItemsSource="{Binding SortModes}" SelectedItem="{Binding SortMode}"
                                       Width="148" VerticalAlignment="Center" ToolTip.Tip="Sort videos" />
-                            <Button Grid.Column="2" Classes="compact" Content="Clear" Height="28" Padding="10,0"
+                            <Button Grid.Column="2" Classes="compact" Content="Reset Filters" Height="28" Padding="10,0"
                                     Command="{Binding ClearFilterCommand}" />
-                            <TextBlock Grid.Column="3" Text="{Binding SummaryText}" FontSize="11.5"
+                            <TextBlock Grid.Column="3" Text="{Binding SummaryText}" FontSize="11"
                                        Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" Margin="4,0,0,0" />
                         </Grid>
 
@@ -1040,7 +980,7 @@
                                                   CommandParameter="{Binding Key}">
                                         <StackPanel Orientation="Horizontal" Spacing="5">
                                             <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding Count}" FontFamily="{StaticResource RfMono}" FontSize="10"
+                                            <TextBlock Text="{Binding Count}" FontFamily="{StaticResource RfMono}" FontSize="11"
                                                        Opacity="0.8" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </ToggleButton>
@@ -1064,7 +1004,7 @@
                                         <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold"
                                                    TextTrimming="CharacterEllipsis" />
                                         <Border IsVisible="{Binding HasSpeech}" Background="{DynamicResource RfAccent}"
-                                                CornerRadius="3" Padding="5,1" VerticalAlignment="Center">
+                                                CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding SpeechBadge}" FontSize="9.5" FontWeight="SemiBold"
                                                        Foreground="White" />
                                         </Border>
@@ -1138,15 +1078,16 @@
 
                     <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
                             BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="8,6">
-                        <Grid ColumnDefinitions="*,155,Auto,Auto,Auto,Auto">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto">
                             <TextBox Grid.Column="0" Name="AudioSearchBox" Text="{Binding Search}"
-                                     PlaceholderText="Filter by name, custom label, archive, or offset (0x...)..."
+                                     PlaceholderText="Filter by name, custom label, catalog name, transcript, archive, or offset (0x...)..."
                                      VerticalContentAlignment="Center" />
-                            <ComboBox Grid.Column="1" Margin="8,0" HorizontalAlignment="Stretch"
-                                      ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortBy}"
-                                      ToolTip.Tip="Sort audio entries" />
+                            <ToggleButton Grid.Column="1" Classes="pill" IsChecked="{Binding OnlyWithTranscript}"
+                                          IsVisible="{Binding HasTranscripts}" Content="With Transcript"
+                                          Height="24" Padding="9,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                                          ToolTip.Tip="Show only audio entries that have a speech transcript" />
                             <CheckBox Grid.Column="2" IsChecked="{Binding OnlyStreams}" Content="Streams only"
-                                      Margin="0,0,10,0" VerticalAlignment="Center"
+                                      Margin="10,0,10,0" VerticalAlignment="Center"
                                       ToolTip.Tip="Show multichannel streaming AWCs only" />
                             <CheckBox Grid.Column="3" IsChecked="{Binding OnlyUntagged}" Content="Untagged only"
                                       Margin="0,0,10,0" VerticalAlignment="Center"
@@ -1163,7 +1104,11 @@
                             Background="{DynamicResource RfSurface}" ClipToBounds="True">
                         <StackPanel Name="AudioHeaderBar" Orientation="Horizontal" Background="Transparent">
                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioNameColumnWidth}" ColumnDefinitions="*,6">
-                                <TextBlock Text="Name" FontWeight="SemiBold" Padding="10,6" />
+                                <Button Background="Transparent" BorderThickness="0" Padding="10,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        FontWeight="SemiBold" Content="{Binding NameHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Name"
+                                        ToolTip.Tip="Click to sort by Name" />
                                 <Border Name="ResizeAudioNameHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
                                         ToolTip.Tip="Drag to resize · Double-click to auto-fit">
                                     <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
@@ -1171,7 +1116,11 @@
                             </Grid>
                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioGroupColumnWidth}"
                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioShowGroupColumn}" ColumnDefinitions="*,6">
-                                <TextBlock Text="Group" FontWeight="SemiBold" Padding="6,6" />
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        FontWeight="SemiBold" Content="{Binding GroupHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Group"
+                                        ToolTip.Tip="Click to sort by Group" />
                                 <Border Name="ResizeAudioGroupHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
                                         ToolTip.Tip="Drag to resize · Double-click to auto-fit">
                                     <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
@@ -1179,7 +1128,11 @@
                             </Grid>
                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioTracksColumnWidth}"
                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioShowTracksColumn}" ColumnDefinitions="*,6">
-                                <TextBlock Text="Tracks" FontWeight="SemiBold" Padding="6,6" TextAlignment="Right" />
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Right"
+                                        FontWeight="SemiBold" Content="{Binding TracksHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Tracks"
+                                        ToolTip.Tip="Click to sort by Track count" />
                                 <Border Name="ResizeAudioTracksHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
                                         ToolTip.Tip="Drag to resize · Double-click to auto-fit">
                                     <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
@@ -1187,7 +1140,11 @@
                             </Grid>
                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioLengthColumnWidth}"
                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioShowLengthColumn}" ColumnDefinitions="*,6">
-                                <TextBlock Text="Length" FontWeight="SemiBold" Padding="6,6" TextAlignment="Right" />
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Right"
+                                        FontWeight="SemiBold" Content="{Binding LengthHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Length"
+                                        ToolTip.Tip="Click to sort by Length" />
                                 <Border Name="ResizeAudioLengthHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
                                         ToolTip.Tip="Drag to resize · Double-click to auto-fit">
                                     <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
@@ -1195,7 +1152,11 @@
                             </Grid>
                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioFormatColumnWidth}"
                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioShowFormatColumn}" ColumnDefinitions="*,6">
-                                <TextBlock Text="Format" FontWeight="SemiBold" Padding="6,6" />
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        FontWeight="SemiBold" Content="{Binding FormatHeaderText}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Format"
+                                        ToolTip.Tip="Click to sort by Format" />
                                 <Border Name="ResizeAudioFormatHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
                                         ToolTip.Tip="Drag to resize · Double-click to auto-fit">
                                     <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
@@ -1203,7 +1164,11 @@
                             </Grid>
                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioSizeColumnWidth}"
                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioShowSizeColumn}" ColumnDefinitions="*,6">
-                                <TextBlock Text="Size" FontWeight="SemiBold" Padding="6,6" TextAlignment="Right" />
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Right"
+                                        FontWeight="SemiBold" Content="{Binding SizeHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Size"
+                                        ToolTip.Tip="Click to sort by Size" />
                                 <Border Name="ResizeAudioSizeHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
                                         ToolTip.Tip="Drag to resize · Double-click to auto-fit">
                                     <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
@@ -1211,7 +1176,11 @@
                             </Grid>
                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioArchiveColumnWidth}"
                                   IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioShowArchiveColumn}" ColumnDefinitions="*,6">
-                                <TextBlock Text="Archive" FontWeight="SemiBold" Padding="6,6" TextTrimming="CharacterEllipsis" />
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        FontWeight="SemiBold" Content="{Binding ArchiveHeader}" Cursor="Hand"
+                                        Command="{Binding SortByColumnCommand}" CommandParameter="Archive"
+                                        ToolTip.Tip="Click to sort by Archive &amp; Offset" />
                                 <Border Name="ResizeAudioArchiveHandle" Grid.Column="1" Background="Transparent" Cursor="SizeWestEast"
                                         ToolTip.Tip="Drag to resize · Double-click to auto-fit">
                                     <Border Width="1" Background="{DynamicResource RfBorder}" HorizontalAlignment="Center" Margin="0,4" />
@@ -1245,7 +1214,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).AudioNameColumnWidth}"
                                               ColumnDefinitions="Auto,Auto,*" ClipToBounds="True">
-                                            <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="#FFF59E0B"
+                                            <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="{DynamicResource RfWarning}"
                                                        IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" Margin="6,0,6,0" />
                                             <TextBlock Grid.Column="1" Classes="icon" Text="&#xE8D6;" FontSize="13"
                                                        Foreground="{DynamicResource RfFileGlyph}" VerticalAlignment="Center" Margin="6,0,7,0" />
@@ -1314,15 +1283,9 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                            <Button Name="RadioImportCatalogButton" Classes="compact" Height="26"
-                                    Content="Import Radio Pack..."
-                                    ToolTip.Tip="Import a full CrabForge Radio Pack (.json) or individual radio_catalog.json / radio_host_links.json / radio_correlations.json" />
-                            <Button Name="RadioExportCatalogButton" Classes="compact" Height="26"
-                                    Content="Export Radio Pack..."
-                                    ToolTip.Tip="Export all local radio metadata (catalog, DJ song intros/outros, ads/news/stingers, transcripts) into one portable JSON pack" />
                             <Button Classes="compact" Height="26" Command="{Binding RescanCommand}"
                                     IsEnabled="{Binding !IsScanning}" Content="Rescan"
-                                    ToolTip.Tip="Reload radio_catalog.json and re-scan radio headers and songs" />
+                                    ToolTip.Tip="Reload radio pack/catalog data and re-scan radio headers and songs" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -1359,7 +1322,7 @@
                                                 Background="{DynamicResource RfBorder}" CornerRadius="8"
                                                 Padding="6,0" Margin="6,0,0,0" VerticalAlignment="Center"
                                                 ToolTip.Tip="{Binding BadgeTip}">
-                                            <TextBlock Text="{Binding BadgeText}" FontSize="10"
+                                            <TextBlock Text="{Binding BadgeText}" FontSize="11"
                                                        FontFamily="{StaticResource RfMono}"
                                                        Foreground="{DynamicResource RfSubtle}" />
                                         </Border>
@@ -1376,7 +1339,7 @@
                         <!-- Hero Player Card -->
                         <Border Grid.Row="0" Background="{DynamicResource RfSurface}"
                                 BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
-                                CornerRadius="8" Padding="18,16">
+                                CornerRadius="6" Padding="18,16">
                             <StackPanel Spacing="12">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Grid.Column="0" Spacing="2">
@@ -1395,7 +1358,7 @@
 
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                     <StackPanel Grid.Column="0" Spacing="2">
-                                        <TextBlock Text="NOW PLAYING" FontSize="10" FontWeight="SemiBold"
+                                        <TextBlock Text="NOW PLAYING" FontSize="11" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource RfAccent}" />
                                         <TextBlock Text="{Binding LiveStageTrackTitle}" FontSize="16" FontWeight="SemiBold"
                                                    TextTrimming="CharacterEllipsis" />
@@ -1525,11 +1488,11 @@
                                             <Button Grid.Column="1" Name="RadioSimDebugScrollBottomButton" Classes="compact"
                                                     Content="&#x21A1;" Height="20" Padding="7,0" FontSize="11"
                                                     ToolTip.Tip="Scroll to bottom" />
-                                            <Button Grid.Column="2" Classes="compact" Content="Clear" Height="20" Padding="8,0" FontSize="10"
+                                            <Button Grid.Column="2" Classes="compact" Content="Clear" Height="20" Padding="8,0" FontSize="11"
                                                     Command="{Binding ClearSimulationDebugLogCommand}" />
                                         </Grid>
                                         <TextBox Name="RadioSimDebugLogBox" Text="{Binding SimulationDebugLogText}" IsReadOnly="True" AcceptsReturn="True"
-                                                 FontFamily="{StaticResource RfMono}" FontSize="10" BorderThickness="0"
+                                                 FontFamily="{StaticResource RfMono}" FontSize="11" BorderThickness="0"
                                                  Background="Transparent" Padding="0" TextWrapping="NoWrap"
                                                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
                                                  ScrollViewer.VerticalScrollBarVisibility="Auto" />
@@ -1540,7 +1503,7 @@
 
                         <!-- Station Rotation Preview -->
                         <Border Grid.Row="1" Background="{DynamicResource RfSurface}"
-                                BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" CornerRadius="8" Margin="0,12,0,0">
+                                BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" CornerRadius="6" Margin="0,12,0,0">
                             <DockPanel>
                                 <Border DockPanel.Dock="Top" Background="{DynamicResource RfChrome}"
                                         BorderBrush="{DynamicResource RfBorder}" BorderThickness="0,0,0,1" Padding="12,7">
@@ -1624,7 +1587,7 @@
                                                 Background="{DynamicResource RfBorder}" CornerRadius="8"
                                                 Padding="6,0" Margin="6,0,0,0" VerticalAlignment="Center"
                                                 ToolTip.Tip="{Binding BadgeTip}">
-                                            <TextBlock Text="{Binding BadgeText}" FontSize="10"
+                                            <TextBlock Text="{Binding BadgeText}" FontSize="11"
                                                        FontFamily="{StaticResource RfMono}"
                                                        Foreground="{DynamicResource RfSubtle}" />
                                         </Border>
@@ -1633,7 +1596,7 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                         <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="4" Margin="0,6,0,0" IsVisible="{Binding IsBankMode}">
-                            <Button Grid.Column="0" Classes="compact" Content="Rename Bank" Height="26"
+                            <Button Grid.Column="0" Classes="compact" Content="Rename..." Height="26"
                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                     Command="{Binding RenameSelectedBankToStationCommand}"
                                     IsEnabled="{Binding CanRenameSelectedBank}"
@@ -1664,7 +1627,7 @@
                                       Margin="0,0,10,0" VerticalAlignment="Center"
                                       ToolTip.Tip="Hide banks that already have a label, color, or favorite" />
                             <Button Grid.Column="3" Classes="accent" Name="RadioExportStationButton"
-                                    Content="Export WAVs..." Margin="0,0,10,0" VerticalAlignment="Center"
+                                    Content="Export WAV..." Margin="0,0,10,0" VerticalAlignment="Center"
                                     ToolTip.Tip="Decode every track of the selected bank to ordered WAV files" />
                             <TextBlock Grid.Column="4" Text="{Binding ListInfo}" Foreground="{DynamicResource RfSubtle}"
                                        VerticalAlignment="Center" FontSize="11" />
@@ -1750,7 +1713,7 @@
                                         <StackPanel Orientation="Horizontal">
                                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).RadioBankNameColumnWidth}"
                                                   ColumnDefinitions="Auto,Auto,*" ClipToBounds="True">
-                                                <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="#FFF59E0B"
+                                                <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="{DynamicResource RfWarning}"
                                                            IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" Margin="6,0,6,0" />
                                                 <TextBlock Grid.Column="1" Classes="icon" Text="&#xE8D6;" FontSize="13"
                                                            Foreground="{DynamicResource RfFileGlyph}" VerticalAlignment="Center" Margin="6,0,7,0" />
@@ -1789,7 +1752,7 @@
                                     HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="{Binding StationFilterHint}" FontSize="14" TextAlignment="Center"
                                        TextWrapping="Wrap" MaxWidth="420" Foreground="{DynamicResource RfSubtle}" />
-                            <Button Content="Show All Banks" Classes="compact" HorizontalAlignment="Center"
+                            <Button Content="Reset Filters" Classes="compact" HorizontalAlignment="Center"
                                     Command="{Binding ClearStationFilterCommand}" />
                         </StackPanel>
                     </Grid>
@@ -2129,7 +2092,7 @@
                                 <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).FavoritesNameColumnWidth}"
                                       IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).FavoritesShowNameColumn}"
                                       ColumnDefinitions="Auto,Auto,*" ClipToBounds="True">
-                                    <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="#FFF59E0B" VerticalAlignment="Center" Margin="6,0,6,0" />
+                                    <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="{DynamicResource RfWarning}" VerticalAlignment="Center" Margin="6,0,6,0" />
                                     <TextBlock Grid.Column="1" Classes="icon" Text="{Binding Glyph}" FontSize="13" Foreground="{DynamicResource RfFileGlyph}" VerticalAlignment="Center" Margin="0,0,7,0" />
                                     <TextBlock Grid.Column="2" Text="{Binding DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Padding="0,0,6,0" />
                                 </Grid>
@@ -2241,8 +2204,8 @@
                                 </StackPanel>
                             </ToggleButton>
                             <TextBlock Text="{Binding ItemsText}" Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                            <Button Name="FindInListToggleButton" Classes="compact" Content="Find (Ctrl+G)" Margin="8,0,0,0"
-                                    ToolTip.Tip="Jump to matching files without hiding surrounding items (Ctrl+G, F3 / Shift+F3)" />
+                            <Button Name="FindInListToggleButton" Classes="compact" Content="Find" Margin="8,0,0,0"
+                                    ToolTip.Tip="Find in list: jump to matching files without hiding surrounding items (Ctrl+G, F3 / Shift+F3)" />
                             <Button Name="ExplorerExportArchiveButton" Classes="compact" Content="Export All (Archive)"
                                     Margin="8,0,0,0" ToolTip.Tip="Export all audio or textures from the selected archive">
                                 <Button.Flyout>
@@ -2381,7 +2344,7 @@
                                                        FontFamily="{StaticResource RfMono}" FontSize="11" />
                                             <Grid Width="{Binding $parent[Window].((vm:MainViewModel)DataContext).NameColumnWidth}"
                                                   ColumnDefinitions="Auto,Auto,*" ClipToBounds="True">
-                                                <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="#FFF59E0B"
+                                                <TextBlock Grid.Column="0" Classes="icon" Text="&#xE735;" FontSize="12" Foreground="{DynamicResource RfWarning}"
                                                            IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" Margin="6,0,6,0" />
                                                 <TextBlock Grid.Column="1" Classes="icon" Text="{Binding Glyph}" FontSize="13"
                                                            Foreground="{DynamicResource RfFileGlyph}" VerticalAlignment="Center" Margin="6,0,7,0" />
@@ -2431,7 +2394,7 @@
                                                 <StackPanel>
                                                     <Border Height="3" Background="{Binding TagAccentBrush}" IsVisible="{Binding HasTagColor}" />
                                                     <Panel Height="{Binding $parent[Window].((vm:MainViewModel)DataContext).GalleryTileSize}"
-                                                           Background="#1A1A1D">
+                                                           Background="{DynamicResource RfViewport}">
                                                         <Border Background="{StaticResource RfCheckerboard}"
                                                                 IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).ShowAlphaGrid}" />
                                                         <Image Source="{Binding Thumbnail}" Stretch="Uniform" IsVisible="{Binding HasThumbnail}" Margin="4" />
@@ -2443,10 +2406,10 @@
                                                         <TextBlock Text="{Binding DisplayName}" FontFamily="{StaticResource RfMono}" FontSize="11"
                                                                    TextTrimming="CharacterEllipsis" />
                                                         <Grid ColumnDefinitions="*,Auto">
-                                                            <TextBlock Grid.Column="0" Text="{Binding Type}" FontSize="10" Foreground="{DynamicResource RfSubtle}"
+                                                            <TextBlock Grid.Column="0" Text="{Binding Type}" FontSize="11" Foreground="{DynamicResource RfSubtle}"
                                                                        TextTrimming="CharacterEllipsis" />
                                                             <TextBlock Grid.Column="1" Text="{Binding DimensionsText}" FontFamily="{StaticResource RfMono}"
-                                                                       FontSize="10" Foreground="{DynamicResource RfSubtle}" Margin="6,0,0,0" />
+                                                                       FontSize="11" Foreground="{DynamicResource RfSubtle}" Margin="6,0,0,0" />
                                                         </Grid>
                                                     </StackPanel>
                                                 </StackPanel>
@@ -2473,7 +2436,7 @@
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
                                 <Button Classes="tool" Name="AudioPreviewFavButton" ToolTip.Tip="{Binding FavoriteTip}">
-                                    <TextBlock Classes="icon" Text="{Binding FavoriteGlyph}" Foreground="#FFF59E0B" />
+                                    <TextBlock Classes="icon" Text="{Binding FavoriteGlyph}" Foreground="{DynamicResource RfWarning}" />
                                 </Button>
                                 <Button Classes="tool" Name="AudioPreviewExportButton" IsVisible="{Binding IsAudioMode}" ToolTip.Tip="Export selected track as WAV">
                                     <TextBlock Classes="icon" Text="&#xE74E;" />
@@ -2499,9 +2462,9 @@
                                     ToolTip.Tip="Click or drag to seek">
                                 <Panel Height="12" ClipToBounds="False">
                                     <Border Height="4" CornerRadius="2" Background="{DynamicResource RfBorder}" VerticalAlignment="Center" />
-                                    <Border Name="AudioTrackFill" Height="4" CornerRadius="2" Background="#FF3B82F6"
+                                    <Border Name="AudioTrackFill" Height="4" CornerRadius="2" Background="{DynamicResource RfAccent}"
                                             HorizontalAlignment="Left" VerticalAlignment="Center" Width="0" />
-                                    <Border Name="AudioTrackThumb" Width="10" Height="10" CornerRadius="5" Background="#FF3B82F6"
+                                    <Border Name="AudioTrackThumb" Width="10" Height="10" CornerRadius="5" Background="{DynamicResource RfAccent}"
                                             HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-5,0,0,0" IsHitTestVisible="False" />
                                 </Panel>
                             </Border>
@@ -2543,6 +2506,46 @@
                                        Foreground="{DynamicResource RfSubtle}" VerticalAlignment="Center"
                                        FontFamily="{StaticResource RfMono}" FontSize="11" />
                         </Grid>
+
+                        <Border IsVisible="{Binding HasAudioTranscript}"
+                                Background="{DynamicResource RfCard}" BorderBrush="{DynamicResource RfBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="8,6">
+                            <StackPanel Spacing="6">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                                    <ToggleButton Grid.Column="0" Classes="pill" IsChecked="{Binding IsAudioTranscriptExpanded}"
+                                                  Height="24" Padding="8,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                  ToolTip.Tip="Expand or collapse the radio transcript">
+                                        <TextBlock Text="{Binding AudioTranscriptBadge}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                    </ToggleButton>
+                                    <Button Grid.Column="1" Name="AudioTranscriptCopyButton" Classes="tool" Width="24" Height="24"
+                                            Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                            ToolTip.Tip="Copy transcript to clipboard">
+                                        <TextBlock Classes="icon" Text="&#xE8C8;" FontSize="12"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Button>
+                                    <Button Grid.Column="2" Name="AudioTranscriptPopoutButton" Classes="tool" Width="24" Height="24"
+                                            Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                            ToolTip.Tip="Open full transcript in a floating pop-out window">
+                                        <TextBlock Classes="icon" Text="&#xE8A7;" FontSize="12"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Button>
+                                </Grid>
+
+                                <StackPanel IsVisible="{Binding IsAudioTranscriptExpanded}" Spacing="5">
+                                    <TextBlock Text="{Binding AudioTranscriptShortTitle}" FontSize="11"
+                                               Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis"
+                                               IsVisible="{Binding HasAudioTranscriptShortTitle}"
+                                               ToolTip.Tip="{Binding AudioTranscriptShortTitle}" />
+                                    <Border Background="{DynamicResource RfBg}" BorderBrush="{DynamicResource RfBorder}"
+                                            BorderThickness="1" CornerRadius="4" Padding="7,5" MaxHeight="200">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                            <SelectableTextBlock Text="{Binding AudioTranscriptText}" FontSize="11"
+                                                                 LineHeight="17" TextWrapping="Wrap" />
+                                        </ScrollViewer>
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <Border DockPanel.Dock="Bottom" Background="{DynamicResource RfChrome}"
@@ -2597,7 +2600,7 @@
                                             </Button>
                                             <Button Grid.Column="2" Name="VideoTranscriptPopoutButton" Classes="tool" Width="24" Height="24"
                                                     Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                                                    ToolTip.Tip="Open full transcript in a floating popout window">
+                                                    ToolTip.Tip="Open full transcript in a floating pop-out window">
                                                 <TextBlock Classes="icon" Text="&#xE8A7;" FontSize="12"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Button>
@@ -2605,21 +2608,21 @@
 
                                         <StackPanel IsVisible="{Binding IsTranscriptExpanded}" Spacing="5">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding HasVideoTranscriptTranslation}">
-                                                <TextBlock Grid.Column="0" Text="{Binding VideoTranscriptKeywords}" FontSize="10"
+                                                <TextBlock Grid.Column="0" Text="{Binding VideoTranscriptKeywords}" FontSize="11"
                                                            Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                                            ToolTip.Tip="{Binding VideoTranscriptKeywords}" />
-                                                <Button Grid.Column="1" Classes="compact" Height="20" Padding="7,0" FontSize="10"
+                                                <Button Grid.Column="1" Classes="compact" Height="20" Padding="7,0" FontSize="11"
                                                         Content="{Binding OriginalTranscriptButtonText}"
                                                         Command="{Binding ToggleOriginalTranscriptCommand}" />
                                             </Grid>
-                                            <TextBlock Text="{Binding VideoTranscriptKeywords}" FontSize="10"
+                                            <TextBlock Text="{Binding VideoTranscriptKeywords}" FontSize="11"
                                                        Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis"
                                                        IsVisible="{Binding !HasVideoTranscriptTranslation}"
                                                        ToolTip.Tip="{Binding VideoTranscriptKeywords}" />
                                             <Border Background="{DynamicResource RfBg}" BorderBrush="{DynamicResource RfBorder}"
                                                     BorderThickness="1" CornerRadius="4" Padding="7,5" MaxHeight="220">
                                                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                                    <SelectableTextBlock Text="{Binding VideoTranscriptDisplayText}" FontSize="11.5"
+                                                    <SelectableTextBlock Text="{Binding VideoTranscriptDisplayText}" FontSize="11"
                                                                          LineHeight="17" TextWrapping="Wrap" />
                                                 </ScrollViewer>
                                             </Border>
@@ -2657,7 +2660,7 @@
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
                                 <Button Classes="tool" Name="ModelPreviewFavButton" ToolTip.Tip="{Binding FavoriteTip}">
-                                    <TextBlock Classes="icon" Text="{Binding FavoriteGlyph}" Foreground="#FFF59E0B" />
+                                    <TextBlock Classes="icon" Text="{Binding FavoriteGlyph}" Foreground="{DynamicResource RfWarning}" />
                                 </Button>
                                 <Button Classes="tool" Name="ModelPreviewOpenButton" ToolTip.Tip="Open in Viewer Window">
                                     <TextBlock Classes="icon" Text="&#xE8A7;" />
@@ -2749,9 +2752,9 @@
                                                     <CheckBox Grid.Column="0" IsChecked="{Binding IsVisible}" VerticalAlignment="Center" />
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Subtitle}" FontSize="10" Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource RfSubtle}" TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
-                                                    <Button Grid.Column="2" Classes="compact" Content="Solo" Height="22" Padding="7,0" FontSize="10"
+                                                    <Button Grid.Column="2" Classes="compact" Content="Solo" Height="22" Padding="7,0" FontSize="11"
                                                             Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ModelPreview.SoloLayerCommand}"
                                                             CommandParameter="{Binding}"
                                                             ToolTip.Tip="Show only this layer" />
@@ -2785,25 +2788,25 @@
                                                         PointerExited="OnRelationItemPointerExited">
                                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
                                                         <Border Grid.Column="0" Background="{Binding RoleBadgeColor}"
-                                                                CornerRadius="3" Padding="5,1" VerticalAlignment="Center">
+                                                                CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding Role}" Foreground="White"
-                                                                       FontSize="10" FontWeight="SemiBold" />
+                                                                       FontSize="11" FontWeight="SemiBold" />
                                                         </Border>
                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                                                             <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
                                                                        TextTrimming="CharacterEllipsis" />
-                                                            <TextBlock Text="{Binding Details}" FontSize="10"
+                                                            <TextBlock Text="{Binding Details}" FontSize="11"
                                                                        FontFamily="{StaticResource RfMono}"
                                                                        Foreground="{DynamicResource RfSubtle}"
                                                                        TextTrimming="CharacterEllipsis" />
                                                         </StackPanel>
                                                         <Button Grid.Column="2" Classes="compact" Content="PNG"
-                                                                Height="22" Padding="7,0" FontSize="10"
+                                                                Height="22" Padding="7,0" FontSize="11"
                                                                 IsEnabled="{Binding CanExport}"
                                                                 Click="OnExportRelationPngClick"
                                                                 ToolTip.Tip="Export this texture as PNG" />
                                                         <Button Grid.Column="3" Classes="compact" Content="Open"
-                                                                Height="22" Padding="7,0" FontSize="10"
+                                                                Height="22" Padding="7,0" FontSize="11"
                                                                 IsVisible="{Binding CanOpenInTextures}"
                                                                 Click="OnOpenRelationTextureClick"
                                                                 ToolTip.Tip="Jump to this texture in the Textures tab" />
@@ -2822,10 +2825,10 @@
                                          Scene="{Binding Preview.Scene}"
                                          TimeOfDay="{Binding TimeOfDay}"
                                          ShowWater="{Binding ShowWater}" />
-                        <Border Background="#66000000" CornerRadius="4" Padding="6,2" Margin="8,6"
+                        <Border Background="{DynamicResource RfOverlayBgSoft}" CornerRadius="4" Padding="6,2" Margin="8,6"
                                 HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False">
                             <TextBlock Text="Drag: orbit · Right-drag: pan · Wheel: zoom"
-                                       Foreground="#D9FFFFFF" FontSize="10" TextTrimming="CharacterEllipsis" />
+                                       Foreground="{DynamicResource RfOverlayFg}" FontSize="11" TextTrimming="CharacterEllipsis" />
                         </Border>
                     </Panel>
                 </DockPanel>
@@ -2852,28 +2855,28 @@
                                IsVisible="{Binding HasThumbnail}"
                                RenderOptions.BitmapInterpolationMode="HighQuality" />
                         <TextBlock Text="Loading preview..." FontSize="11"
-                                   Foreground="#C0FFFFFF"
+                                   Foreground="{DynamicResource RfOverlayFgMuted}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    IsVisible="{Binding IsLoadingThumbnail}" />
                         <TextBlock Text="No preview available" FontSize="11"
-                                   Foreground="#90FFFFFF"
+                                   Foreground="{DynamicResource RfOverlayFgDim}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    IsVisible="{Binding !CanExport}" />
                     </Panel>
                 </Border>
                 <StackPanel Spacing="1">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Border Background="{Binding RoleBadgeColor}" CornerRadius="3" Padding="5,1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Role}" Foreground="White" FontSize="10" FontWeight="SemiBold" />
+                        <Border Background="{Binding RoleBadgeColor}" CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Role}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
                         </Border>
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="11"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock Text="{Binding Details}" FontSize="10"
+                    <TextBlock Text="{Binding Details}" FontSize="11"
                                FontFamily="{StaticResource RfMono}"
                                Foreground="{DynamicResource RfSubtle}"
                                TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Source}" FontSize="10"
+                    <TextBlock Text="{Binding Source}" FontSize="11"
                                Foreground="{DynamicResource RfSubtle}"
                                TextTrimming="CharacterEllipsis" />
                 </StackPanel>

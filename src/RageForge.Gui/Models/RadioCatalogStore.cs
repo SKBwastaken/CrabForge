@@ -10,6 +10,8 @@ public static class RadioCatalogStore
     private static RadioCatalogData? _cached;
     private static bool _loaded;
 
+    public static event Action? Changed;
+
     public static string UserCatalogPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RageForge", "radio_catalog.json");
 
@@ -27,6 +29,7 @@ public static class RadioCatalogStore
     {
         _cached = LoadCore(gameRoot);
         _loaded = true;
+        Changed?.Invoke();
         return _cached;
     }
 
@@ -41,6 +44,7 @@ public static class RadioCatalogStore
             File.Copy(sourcePath, dest, overwrite: true);
         _cached = parsed;
         _loaded = true;
+        Changed?.Invoke();
         return parsed;
     }
 

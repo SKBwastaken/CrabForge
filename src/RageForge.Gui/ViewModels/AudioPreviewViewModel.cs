@@ -24,6 +24,9 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
     private readonly Action<string> _status;
     private readonly AudioPlayer _player = new();
     private readonly Avalonia.Threading.DispatcherTimer _timer;
+    private RadioTranscriptStore _radioTranscripts = RadioTranscriptStore.Empty;
+    private RadioCatalogData? _radioCatalog;
+    private RadioTranscriptEntry? _currentAudioTranscript;
     private CancellationTokenSource? _loadCts;
     private bool _loadingVolume;
     private bool _disposed;
@@ -35,10 +38,14 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
         _gameRoot = gameRoot;
         _favorites = favorites;
         _status = status;
+        _radioTranscripts = RadioTranscriptStore.Shared;
+        _radioCatalog = RadioCatalogStore.Get();
         LoadSavedVolume();
         _favorites.Changed += OnFavoritesChanged;
         ToolPaths.Changed += OnToolPathsChanged;
         TagPackOverlayStore.Shared.Changed += OnTagPacksChanged;
+        RadioTranscriptStore.Changed += OnRadioTranscriptsChanged;
+        RadioCatalogStore.Changed += OnRadioCatalogChanged;
         _player.Stopped += () =>
         {
             int gen = Volatile.Read(ref _playGeneration);
@@ -176,12 +183,61 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(OriginalTranscriptButtonText));
     }
 
+    [ObservableProperty]
+    private bool _isAudioTranscriptExpanded;
+
+    public bool HasAudioTranscript => _currentAudioTranscript is { HasText: true };
+
+    public string AudioTranscriptBadge
+    {
+        get
+        {
+            if (_currentAudioTranscript is not { } t) return string.Empty;
+            string station = string.IsNullOrWhiteSpace(t.Station) ? "Radio" : t.Station;
+            string kind = string.IsNullOrWhiteSpace(t.CatalogKind) ? "clip" : t.CatalogKind;
+            return $"Transcript ({station} · {kind} · {t.WordCount:N0} words)";
+        }
+    }
+
+    public string AudioTranscriptText => _currentAudioTranscript?.Transcript ?? string.Empty;
+
+    public string AudioTranscriptShortTitle =>
+        _currentAudioTranscript is { } t && !string.IsNullOrWhiteSpace(t.ShortTitle) ? t.ShortTitle : string.Empty;
+
+    public bool HasAudioTranscriptShortTitle => AudioTranscriptShortTitle.Length > 0;
+
+    private void UpdateAudioTranscript(ulong offset)
+    {
+        var entry = offset == 0 ? null : _radioTranscripts.TryGetByOffset(offset);
+        _currentAudioTranscript = entry is { HasText: true } ? entry : null;
+        OnPropertyChanged(nameof(HasAudioTranscript));
+        OnPropertyChanged(nameof(AudioTranscriptBadge));
+        OnPropertyChanged(nameof(AudioTranscriptText));
+        OnPropertyChanged(nameof(AudioTranscriptShortTitle));
+        OnPropertyChanged(nameof(HasAudioTranscriptShortTitle));
+    }
+
+    private void OnRadioTranscriptsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (_disposed) return;
+        _radioTranscripts = RadioTranscriptStore.Shared;
+        UpdateAudioTranscript(IsAudioMode ? CurrentRow?.Entry?.Offset ?? 0 : 0);
+    });
+
+    private void OnRadioCatalogChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (_disposed) return;
+        _radioCatalog = RadioCatalogStore.Get();
+        UpdateFavoriteState();
+        RefreshTrackLabels();
+    });
+
     public string RadVideoStatus => ToolPaths.FindRadVideo() is { } p
         ? $"Decoder: {Path.GetFileName(p)}"
         : "Decoder: Not Set";
 
     public string RadVideoFullPath => ToolPaths.FindRadVideo()
-        ?? "Click 'Set radvideo64.exe...' to choose the Bink 2 decoder.";
+        ?? "Install RAD Video Tools first, then click 'Set radvideo64.exe...' to select the installed radvideo64.exe.";
 
     private void OnToolPathsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
     {
@@ -277,6 +333,7 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
             IsVideoMode = false;
             VideoMetadata = string.Empty;
             UpdateVideoTranscript(0);
+            UpdateAudioTranscript(e.Offset);
             CurrentRow = row;
             IsOpen = true;
             LoadSavedVolume();
@@ -292,6 +349,7 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
             Stop();
             Tracks.Clear();
             SelectedTrack = null;
+            UpdateAudioTranscript(0);
             UpdateFavoriteState();
             UpdateVideoTranscript(ve.Offset);
             _ = LoadVideoMetaAsync(row, ve);
@@ -394,7 +452,11 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
             for (int i = 0; i < tracks.Count; i++)
             {
                 var label = labeler?.Invoke(tracks[i].StreamId);
-                Tracks.Add(new AudioTrack(i, tracks[i], label?.Title, label?.Artist));
+                string? title = label?.Title;
+                string? artist = label?.Artist;
+                if (string.IsNullOrWhiteSpace(title))
+                    title = _radioCatalog?.ResolveStreamName(tracks[i].StreamId);
+                Tracks.Add(new AudioTrack(i, tracks[i], title, artist));
             }
             _suppressTrackAutoPlay = true;
             try
@@ -432,7 +494,7 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
         foreach (var track in Tracks)
         {
             var label = labeler?.Invoke(track.Audio.StreamId);
-            track.SongTitle = label?.Title;
+            track.SongTitle = label?.Title ?? _radioCatalog?.ResolveStreamName(track.Audio.StreamId);
             track.SongArtist = label?.Artist;
         }
     }
@@ -627,7 +689,12 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
         {
             IsFavorite = false;
             FavoriteLabel = string.Empty;
-            Title = row.Name;
+            string catalogName = _radioCatalog is { } catalog && row.Entry is { } entry
+                ? catalog.ResolveName(entry.Archive, entry.Offset) ?? string.Empty
+                : string.Empty;
+            Title = catalogName.Length > 0 && !catalogName.Equals(row.Name, StringComparison.Ordinal)
+                ? $"{catalogName}  [{row.Name}]"
+                : row.Name;
         }
     }
 
@@ -672,6 +739,8 @@ public sealed partial class AudioPreviewViewModel : ViewModelBase, IDisposable
         _favorites.Changed -= OnFavoritesChanged;
         ToolPaths.Changed -= OnToolPathsChanged;
         TagPackOverlayStore.Shared.Changed -= OnTagPacksChanged;
+        RadioTranscriptStore.Changed -= OnRadioTranscriptsChanged;
+        RadioCatalogStore.Changed -= OnRadioCatalogChanged;
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         _player.Dispose();

@@ -13,7 +13,9 @@ public sealed record TagPackExportOptions(
     bool IncludeNotes,
     bool IncludePresets,
     string? CategoryKey,
-    string CategoryLabel);
+    string CategoryLabel,
+    bool IncludeTranscripts = false,
+    bool IncludeRadio = false);
 
 public sealed record TagPackImportOptions(
     bool OverwriteExisting,
@@ -22,7 +24,8 @@ public sealed record TagPackImportOptions(
     bool ImportNotes,
     bool ImportPresets,
     bool LoadAsTogglePack = true,
-    bool ImportTranscripts = true);
+    bool ImportTranscripts = true,
+    bool ImportRadio = true);
 
 public partial class TagPackDialog : Window
 {
@@ -36,20 +39,30 @@ public partial class TagPackDialog : Window
     {
         var dlg = new TagPackDialog
         {
-            Title = "Export Labels & Colors",
+            Title = "Export CrabForge Pack",
         };
-        dlg.HeadlineText.Text = "Export Portable Tag Pack (.json)";
-        dlg.SubtitleText.Text = "Exports only relative archive keys, custom names, colors, notes, and presets — no local paths or game files.";
+        dlg.HeadlineText.Text = "Export Portable CrabForge Pack (.json)";
+        dlg.SubtitleText.Text = "Exports only relative archive keys, custom names, colors, notes, presets, video transcripts, and radio metadata — no local paths or game files.";
 
         int labelsCount = store.GetAllLabelsSnapshot().Count;
         int colorsCount = store.GetAllColorsSnapshot().Count;
         int notesCount = store.GetAllNotesSnapshot().Count;
         int presetsCount = presets.Presets.Count;
+        int transcriptsCount = TagPackService.GetLocalTranscriptsCount();
+        var (hasRadio, radioSummary) = TagPackService.GetLocalRadioSummary();
 
         dlg.ChkLabels.Content = $"Custom Labels ({labelsCount:N0})";
         dlg.ChkColors.Content = $"Color Tags ({colorsCount:N0})";
         dlg.ChkNotes.Content = $"Folder Notes ({notesCount:N0})";
         dlg.ChkPresets.Content = $"Rename & Color Presets ({presetsCount:N0})";
+
+        dlg.ChkTranscripts.IsVisible = transcriptsCount > 0;
+        dlg.ChkTranscripts.Content = $"Video Transcripts ({transcriptsCount:N0})";
+        dlg.ChkTranscripts.IsChecked = transcriptsCount > 0;
+
+        dlg.ChkRadio.IsVisible = hasRadio;
+        dlg.ChkRadio.Content = $"Radio Pack ({radioSummary})";
+        dlg.ChkRadio.IsChecked = hasRadio;
 
         dlg.CategoryPanel.IsVisible = true;
         List<TagPackCategoryOption> cats =
@@ -70,7 +83,9 @@ public partial class TagPackDialog : Window
                 dlg.ChkNotes.IsChecked == true,
                 dlg.ChkPresets.IsChecked == true,
                 cat.Key,
-                cat.Label));
+                cat.Label,
+                dlg.ChkTranscripts.IsVisible && dlg.ChkTranscripts.IsChecked == true,
+                dlg.ChkRadio.IsVisible && dlg.ChkRadio.IsChecked == true));
         };
         return dlg;
     }
@@ -79,9 +94,9 @@ public partial class TagPackDialog : Window
     {
         var dlg = new TagPackDialog
         {
-            Title = "Import Labels & Colors",
+            Title = "Import CrabForge Pack",
         };
-        dlg.HeadlineText.Text = "Import Tag Pack";
+        dlg.HeadlineText.Text = "Import CrabForge Pack";
         dlg.SubtitleText.Text = $"Loaded '{fileName}'. Choose what to import and how conflicts are handled.";
 
         int l = pack.Labels?.Count ?? 0;
@@ -89,6 +104,9 @@ public partial class TagPackDialog : Window
         int n = pack.Notes?.Count ?? 0;
         int t = pack.Transcripts?.Count ?? 0;
         int p = pack.Presets?.Count ?? 0;
+        var (hasRadio, radioSummary) = pack.Radio is { } radioEl
+            ? TagPackService.DescribeRadioSection(radioEl)
+            : (false, string.Empty);
 
         dlg.ChkLabels.Content = $"Custom Labels ({l:N0})";
         dlg.ChkLabels.IsEnabled = l > 0;
@@ -107,11 +125,17 @@ public partial class TagPackDialog : Window
         dlg.ChkTranscripts.IsEnabled = t > 0;
         dlg.ChkTranscripts.IsChecked = t > 0;
 
+        dlg.ChkRadio.IsVisible = hasRadio;
+        dlg.ChkRadio.Content = $"Radio Pack ({radioSummary})";
+        dlg.ChkRadio.IsEnabled = hasRadio;
+        dlg.ChkRadio.IsChecked = hasRadio;
+
         dlg.ChkPresets.Content = $"Rename & Color Presets ({p:N0})";
         dlg.ChkPresets.IsEnabled = p > 0;
         dlg.ChkPresets.IsChecked = p > 0;
 
-        dlg.MergePanel.IsVisible = true;
+        bool hasTagOverlayContent = l > 0 || c > 0 || n > 0 || t > 0 || p > 0;
+        dlg.MergePanel.IsVisible = hasTagOverlayContent;
         dlg.ChkLoadAsTogglePack.IsChecked = true;
         dlg.ConflictRadiosPanel.IsEnabled = false;
         dlg.ChkLoadAsTogglePack.IsCheckedChanged += (_, _) =>
@@ -125,7 +149,8 @@ public partial class TagPackDialog : Window
             dlg.ChkNotes.IsChecked == true,
             dlg.ChkPresets.IsChecked == true,
             dlg.ChkLoadAsTogglePack.IsChecked == true,
-            dlg.ChkTranscripts.IsChecked == true));
+            dlg.ChkTranscripts.IsVisible && dlg.ChkTranscripts.IsChecked == true,
+            dlg.ChkRadio.IsVisible && dlg.ChkRadio.IsChecked == true));
         return dlg;
     }
 }

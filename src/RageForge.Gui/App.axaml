@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="RageForge.Gui.App"
              xmlns:local="using:RageForge.Gui"
-             RequestedThemeVariant="Light">
+             RequestedThemeVariant="Dark">
     <Application.DataTemplates>
         <local:ViewLocator />
     </Application.DataTemplates>
@@ -20,6 +20,9 @@
                     <SolidColorBrush x:Key="RfFileGlyph" Color="#4A6FA5" />
                     <SolidColorBrush x:Key="RfViewport" Color="#1E1E22" />
                     <SolidColorBrush x:Key="RfAccent" Color="#2563EB" />
+                    <SolidColorBrush x:Key="RfSuccess" Color="#1F6F3D" />
+                    <SolidColorBrush x:Key="RfDanger" Color="#DC2626" />
+                    <SolidColorBrush x:Key="RfWarning" Color="#D97706" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="RfChrome" Color="#202022" />
@@ -31,8 +34,25 @@
                     <SolidColorBrush x:Key="RfFileGlyph" Color="#7FA7DC" />
                     <SolidColorBrush x:Key="RfViewport" Color="#141416" />
                     <SolidColorBrush x:Key="RfAccent" Color="#3B82F6" />
+                    <SolidColorBrush x:Key="RfSuccess" Color="#2E8B57" />
+                    <SolidColorBrush x:Key="RfDanger" Color="#EF4444" />
+                    <SolidColorBrush x:Key="RfWarning" Color="#F59E0B" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+            <!-- Theme-independent overlay tokens (used on top of images / viewports) -->
+            <SolidColorBrush x:Key="RfOverlayBg" Color="#B0000000" />
+            <SolidColorBrush x:Key="RfOverlayBgSoft" Color="#80000000" />
+            <SolidColorBrush x:Key="RfOverlayFg" Color="#E0FFFFFF" />
+            <SolidColorBrush x:Key="RfOverlayFgMuted" Color="#B0FFFFFF" />
+            <SolidColorBrush x:Key="RfOverlayFgDim" Color="#80FFFFFF" />
+            <SolidColorBrush x:Key="RfOverlayTrack" Color="#4DFFFFFF" />
+            <SolidColorBrush x:Key="RfOverlayPanel" Color="#E61E1E1E" />
+            <CornerRadius x:Key="RfRadiusControl">4</CornerRadius>
+            <CornerRadius x:Key="RfRadiusCard">6</CornerRadius>
+            <x:Double x:Key="RfFontMeta">11</x:Double>
+            <x:Double x:Key="RfFontBody">12</x:Double>
+            <x:Double x:Key="RfFontSection">14</x:Double>
+            <x:Double x:Key="RfFontTitle">18</x:Double>
             <DrawingBrush x:Key="RfCheckerboard" TileMode="Tile" DestinationRect="0,0,16,16">
                 <DrawingBrush.Drawing>
                     <DrawingGroup>
@@ -54,6 +74,22 @@
             <Setter Property="Background" Value="{DynamicResource RfSurface}" />
         </Style>
 
+        <Style Selector="TextBlock.meta">
+            <Setter Property="FontSize" Value="{StaticResource RfFontMeta}" />
+            <Setter Property="Foreground" Value="{DynamicResource RfSubtle}" />
+        </Style>
+        <Style Selector="TextBlock.body">
+            <Setter Property="FontSize" Value="{StaticResource RfFontBody}" />
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="{StaticResource RfFontSection}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.title">
+            <Setter Property="FontSize" Value="{StaticResource RfFontTitle}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
         <Style Selector="TextBlock.icon">
             <Setter Property="FontFamily" Value="{StaticResource RfIcons}" />
             <Setter Property="FontSize" Value="13" />
@@ -70,6 +106,10 @@
             <Setter Property="FontSize" Value="12" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="Button.tool, Button.icon">
+            <Setter Property="(AutomationProperties.Name)" Value="{Binding $self.(ToolTip.Tip)}" />
         </Style>
 
         <Style Selector="Button.compact">

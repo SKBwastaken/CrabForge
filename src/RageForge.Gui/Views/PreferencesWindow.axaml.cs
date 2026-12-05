@@ -27,8 +27,26 @@ public sealed record PreferencesCallbacks(
     Func<Task> LoadHashNamesAsync,
     Func<Task> SetupRadVideoAsync,
     Action ClearThumbCache,
-    Func<Task> OpenPresetsEditorAsync,
     Func<Task> OpenChangelogAsync);
+
+public sealed record PresetListItem(TagPreset Preset)
+{
+    public string Name => Preset.Name;
+    public bool HasKeybind => !string.IsNullOrWhiteSpace(Preset.Keybind);
+    public string KeybindText => Preset.Keybind ?? string.Empty;
+    public bool HasColor => !string.IsNullOrWhiteSpace(Preset.ColorHex) && Preset.ColorHex != PresetStore.ClearColorToken;
+    public IBrush ColorBrush => HasColor
+        ? new SolidColorBrush(Color.Parse(Preset.ColorHex!))
+        : Brushes.Transparent;
+}
+
+public sealed record PresetColorOption(string Label, string? Value)
+{
+    public bool HasSwatch => !string.IsNullOrWhiteSpace(Value) && Value != PresetStore.ClearColorToken;
+    public IBrush Swatch => HasSwatch
+        ? new SolidColorBrush(Color.Parse(Value!))
+        : Brushes.Transparent;
+}
 
 public partial class PreferencesWindow : Window
 {
@@ -72,7 +90,6 @@ public partial class PreferencesWindow : Window
             () => Task.CompletedTask,
             () => Task.CompletedTask,
             () => { },
-            () => Task.CompletedTask,
             () => Task.CompletedTask))
     {
     }

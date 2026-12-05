@@ -107,7 +107,7 @@
                                     <StackPanel Spacing="10">
                                         <c:HsvColorPickerControl Name="AccentColorPicker" Height="162" />
                                         <Grid ColumnDefinitions="Auto,120,Auto,*" ColumnSpacing="8">
-                                            <Border Grid.Column="0" Name="CustomAccentPreview" Width="26" Height="26" CornerRadius="5"
+                                            <Border Grid.Column="0" Name="CustomAccentPreview" Width="26" Height="26" CornerRadius="4"
                                                     BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" VerticalAlignment="Center" />
                                             <TextBox Grid.Column="1" Name="CustomAccentHexBox" Height="28" FontFamily="{StaticResource RfMono}"
                                                      PlaceholderText="#3B82F6" VerticalContentAlignment="Center" />
@@ -134,7 +134,7 @@
                                     <StackPanel Spacing="10">
                                         <c:HsvColorPickerControl Name="BackgroundColorPicker" Height="162" />
                                         <Grid ColumnDefinitions="Auto,120,Auto,*" ColumnSpacing="8">
-                                            <Border Grid.Column="0" Name="CustomBgPreview" Width="26" Height="26" CornerRadius="5"
+                                            <Border Grid.Column="0" Name="CustomBgPreview" Width="26" Height="26" CornerRadius="4"
                                                     BorderBrush="{DynamicResource RfBorder}" BorderThickness="1" VerticalAlignment="Center" />
                                             <TextBox Grid.Column="1" Name="CustomBgHexBox" Height="28" FontFamily="{StaticResource RfMono}"
                                                      PlaceholderText="#18181A" VerticalContentAlignment="Center" />
@@ -163,15 +163,15 @@
                     <StackPanel Name="PageTagPacks" Spacing="14" IsVisible="False">
                         <StackPanel Spacing="2">
                             <TextBlock Text="Tag Packs &amp; Labels" FontSize="18" FontWeight="SemiBold" />
-                            <TextBlock Text="Import portable JSON tag packs or video transcript packs, toggle them on/off live, and control visibility."
+                            <TextBlock Text="Import or export portable JSON packs (labels, colors, presets, video transcripts, and radio data), toggle tag packs live, and control visibility."
                                        FontSize="12" Foreground="{DynamicResource RfSubtle}" TextWrapping="Wrap" />
                         </StackPanel>
 
                         <WrapPanel Orientation="Horizontal">
                             <Button Name="ImportPackButton" Classes="accent" Height="30" Padding="14,0" Margin="0,0,8,6"
-                                    Content="Import Pack / Transcripts..." />
+                                    Content="Import Pack..." />
                             <Button Name="ExportPackButton" Classes="compact" Height="30" Padding="12,0" Margin="0,0,8,6"
-                                    Content="Export Tag Pack..." />
+                                    Content="Export Pack..." />
                             <Button Name="EnableAllPacksButton" Classes="compact" Height="30" Padding="10,0" Margin="0,0,6,6"
                                     Content="Enable All Packs" />
                             <Button Name="DisableAllPacksButton" Classes="compact" Height="30" Padding="10,0" Margin="0,0,6,6"
@@ -275,7 +275,7 @@
                                                         VerticalAlignment="Center" Margin="0,0,8,0" />
                                                 <Border DockPanel.Dock="Right" Background="{DynamicResource RfChrome}"
                                                         BorderBrush="{DynamicResource RfBorder}" BorderThickness="1"
-                                                        CornerRadius="3" Padding="5,1" Margin="6,0,0,0"
+                                                        CornerRadius="4" Padding="5,1" Margin="6,0,0,0"
                                                         IsVisible="{Binding HasKeybind}" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding KeybindText}" FontFamily="{StaticResource RfMono}" FontSize="10" />
                                                 </Border>
@@ -326,7 +326,7 @@
                                         </Grid>
                                     </StackPanel>
 
-                                    <TextBlock Name="PresetErrorText" Foreground="#FFEF4444" FontSize="12" IsVisible="False" TextWrapping="Wrap" />
+                                    <TextBlock Name="PresetErrorText" Foreground="{DynamicResource RfDanger}" FontSize="12" IsVisible="False" TextWrapping="Wrap" />
 
                                     <Button Name="PresetSaveButton" Classes="accent" Height="30" Padding="14,0"
                                             HorizontalAlignment="Right" Content="Save Preset" Margin="0,4,0,0" />

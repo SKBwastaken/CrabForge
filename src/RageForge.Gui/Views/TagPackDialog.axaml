@@ -22,6 +22,7 @@
                     <CheckBox Name="ChkColors" Content="Color Tags" IsChecked="True" />
                     <CheckBox Name="ChkNotes" Content="Folder Notes" IsChecked="True" />
                     <CheckBox Name="ChkTranscripts" Content="Video Transcripts" IsChecked="True" IsVisible="False" />
+                    <CheckBox Name="ChkRadio" Content="Radio Pack" IsChecked="True" IsVisible="False" />
                     <CheckBox Name="ChkPresets" Content="Rename &amp; Color Presets (with keybinds)" IsChecked="True" />
                 </StackPanel>
             </Border>

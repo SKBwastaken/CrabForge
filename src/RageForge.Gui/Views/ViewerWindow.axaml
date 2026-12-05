@@ -24,7 +24,7 @@
                     </Button>
                     <Button Classes="tool" Name="FavoriteButton" IsVisible="{Binding CanFavorite}" ToolTip.Tip="{Binding FavoriteTip}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Classes="icon" Text="{Binding FavoriteGlyph}" Foreground="#FFF59E0B" />
+                            <TextBlock Classes="icon" Text="{Binding FavoriteGlyph}" Foreground="{DynamicResource RfWarning}" />
                             <TextBlock Text="{Binding FavoriteLabel}" IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" MaxWidth="180" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </Button>
@@ -176,7 +176,7 @@
                     <Border Name="Viewport" IsVisible="{Binding UseSoftware}" Background="Transparent" ClipToBounds="True">
                         <Image Source="{Binding Image}" Stretch="Uniform" IsHitTestVisible="False" />
                     </Border>
-                    <TextBlock Text="Left drag: rotate · Right drag: pan · Wheel: zoom · Double-click: reset" Foreground="#80FFFFFF"
+                    <TextBlock Text="Left drag: rotate · Right drag: pan · Wheel: zoom · Double-click: reset" Foreground="{DynamicResource RfOverlayFgDim}"
                                FontSize="11" Margin="10,8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                IsHitTestVisible="False" />
                 </Panel>
@@ -197,7 +197,7 @@
                         <Image Name="ZoomedImage" Source="{Binding Image}" Stretch="Uniform" StretchDirection="DownOnly"
                                Margin="12" RenderTransformOrigin="50%,50%"
                                RenderOptions.BitmapInterpolationMode="MediumQuality" />
-                        <TextBlock Text="Wheel: zoom · Drag: pan · Double-click: fit" Foreground="#80FFFFFF"
+                        <TextBlock Text="Wheel: zoom · Drag: pan · Double-click: fit" Foreground="{DynamicResource RfOverlayFgDim}"
                                    FontSize="11" Margin="10,8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                    IsHitTestVisible="False" />
                     </Panel>
@@ -223,19 +223,19 @@
                 <TextBox IsVisible="{Binding !HasVideoFrame}" Text="{Binding Text}" IsReadOnly="True" AcceptsReturn="True"
                          FontFamily="{StaticResource RfMono}" BorderThickness="0" Padding="16,12" Background="{DynamicResource RfSurface}" />
                 <DockPanel IsVisible="{Binding HasVideoFrame}">
-                    <Border DockPanel.Dock="Bottom" Background="#CC000000" Padding="14,6">
+                    <Border DockPanel.Dock="Bottom" Background="{DynamicResource RfOverlayBg}" Padding="14,6">
                         <Grid ColumnDefinitions="*,Auto">
                             <Border Name="VideoTrackHit" Grid.Column="0" Background="Transparent" Padding="0,8" Cursor="Hand"
                                     ToolTip.Tip="Click or drag to seek">
                                 <Panel Height="12" ClipToBounds="False">
-                                    <Border Height="4" CornerRadius="2" Background="#4DFFFFFF" VerticalAlignment="Center" />
-                                    <Border Name="VideoTrackFill" Height="4" CornerRadius="2" Background="#FF3B82F6"
+                                    <Border Height="4" CornerRadius="2" Background="{DynamicResource RfOverlayTrack}" VerticalAlignment="Center" />
+                                    <Border Name="VideoTrackFill" Height="4" CornerRadius="2" Background="{DynamicResource RfAccent}"
                                             HorizontalAlignment="Left" VerticalAlignment="Center" Width="0" />
                                     <Border Name="VideoTrackThumb" Width="12" Height="12" CornerRadius="6" Background="#FFFFFFFF"
                                             HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-6,0,0,0" IsHitTestVisible="False" />
                                 </Panel>
                             </Border>
-                            <TextBlock Grid.Column="1" Text="{Binding VideoTimeText}" Foreground="#E0FFFFFF"
+                            <TextBlock Grid.Column="1" Text="{Binding VideoTimeText}" Foreground="{DynamicResource RfOverlayFg}"
                                        FontFamily="{StaticResource RfMono}" FontSize="11" Margin="14,0,0,0" VerticalAlignment="Center" />
                         </Grid>
                     </Border>

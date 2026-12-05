@@ -10,18 +10,27 @@ namespace RageForge.Gui.Views;
 
 public partial class RadVideoSetupDialog : Window
 {
-    public RadVideoSetupDialog() : this(simulateMissing: false)
+    public RadVideoSetupDialog() : this(simulateMissing: false, initialWarning: null)
     {
     }
 
-    public RadVideoSetupDialog(bool simulateMissing)
+    public RadVideoSetupDialog(bool simulateMissing = false, string? initialWarning = null)
     {
         InitializeComponent();
 
         UrlText.Text = ToolPaths.RadVideoDownloadUrl;
         DontShowAgainCheck.IsChecked = ToolPaths.IsRadVideoPromptDismissed();
 
-        UpdateStatus(simulateMissing ? null : ToolPaths.FindRadVideo());
+        if (!string.IsNullOrWhiteSpace(initialWarning))
+        {
+            StatusText.Text = $"[!] {initialWarning}";
+            StatusText.Foreground = Brush.Parse("#FFEF4444");
+            CloseButton.Content = "Later";
+        }
+        else
+        {
+            UpdateStatus(simulateMissing ? null : ToolPaths.FindRadVideo());
+        }
 
         DownloadButton.Click += (_, _) => OpenDownloadPage();
         LocateButton.Click += async (_, _) => await LocateAsync();
@@ -63,11 +72,12 @@ public partial class RadVideoSetupDialog : Window
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Select radvideo64.exe",
+            Title = "Select installed radvideo64.exe (not the installer)",
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("RAD Video Tools") { Patterns = ["radvideo64.exe", "*.exe"] },
+                new FilePickerFileType("RAD Video Tools (radvideo64.exe)") { Patterns = ["radvideo64.exe"] },
+                new FilePickerFileType("Executable files (*.exe)") { Patterns = ["*.exe"] },
             ],
         });
         if (files.Count == 0) return;
@@ -75,6 +85,14 @@ public partial class RadVideoSetupDialog : Window
         {
             StatusText.Text = "[!] Pick an executable on a local or mapped drive.";
             StatusText.Foreground = Brush.Parse("#FFEF4444");
+            return;
+        }
+        var (isValid, warning) = ToolPaths.ValidateRadVideoSelection(path);
+        if (!isValid)
+        {
+            StatusText.Text = $"[!] {warning}";
+            StatusText.Foreground = Brush.Parse("#FFEF4444");
+            CloseButton.Content = "Later";
             return;
         }
         ToolPaths.SetRadVideoPath(path);

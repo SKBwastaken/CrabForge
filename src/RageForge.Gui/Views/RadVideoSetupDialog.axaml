@@ -20,7 +20,7 @@
                     <TextBlock Name="StatusText" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" />
                     <TextBlock Name="InfoText" TextWrapping="Wrap" FontSize="12" LineHeight="18"
                                Foreground="{DynamicResource RfSubtle}"
-                               Text="CrabForge cannot bundle RAD Video Tools (Bink 2) for licensing reasons. Download and install the free RAD Video Tools from RAD Game Tools, then click Rescan or locate radvideo64.exe manually." />
+                               Text="CrabForge cannot bundle RAD Video Tools (Bink 2) for licensing reasons.&#x0a;&#x0a;1. Download RAD Video Tools from the link below and run the installer first (do not select the installer .exe).&#x0a;2. After installation finishes, click Rescan — or click Locate radvideo64.exe... and pick the installed radvideo64.exe (typically in C:\Program Files (x86)\RADVideo\radvideo64.exe)." />
                     <Border Background="{DynamicResource RfChrome}" BorderBrush="{DynamicResource RfBorder}"
                             BorderThickness="1" CornerRadius="4" Padding="8,6">
                         <SelectableTextBlock Name="UrlText" FontFamily="{StaticResource RfMono}" FontSize="11"

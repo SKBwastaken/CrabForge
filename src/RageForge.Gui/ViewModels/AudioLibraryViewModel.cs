@@ -28,6 +28,10 @@ public sealed partial class AudioRowItem : ObservableObject
     public required IndexEntry Entry { get; init; }
     public AudioEntryMeta Meta { get; set; }
 
+    public string CatalogName { get; private set; } = string.Empty;
+    public bool HasTranscript { get; private set; }
+    public string TranscriptSearchText { get; private set; } = string.Empty;
+
     [ObservableProperty] private string _displayName = string.Empty;
     [ObservableProperty] private bool _isFavorite;
     [ObservableProperty]
@@ -86,6 +90,14 @@ public sealed partial class AudioRowItem : ObservableObject
         OnPropertyChanged(nameof(FormatText));
     }
 
+    public void RefreshCatalog(RadioCatalogData? catalog, RadioTranscriptStore transcripts)
+    {
+        CatalogName = catalog?.ResolveName(Entry.Archive, Entry.Offset) ?? string.Empty;
+        var transcript = transcripts.TryGetByOffset(Entry.Offset);
+        HasTranscript = transcript?.HasText == true;
+        TranscriptSearchText = transcript?.SearchText ?? string.Empty;
+    }
+
     public void SyncTags(FavoritesStore store, TagVisibilitySettings visibility)
     {
         var key = Row.FavoriteKey ?? FavoritesStore.KeyOf(Entry);
@@ -101,11 +113,20 @@ public sealed partial class AudioRowItem : ObservableObject
         Row.FavoriteLabel = showNames ? rawLabel : null;
         Row.TagColor = showColors ? rawColor : null;
 
-        DisplayName = Row.DisplayName;
+        DisplayName = ComposeDisplayName(rawLabel);
         IsFavorite = Row.IsFavorite;
         TagAccentBrush = Row.TagAccentBrush;
         TagRowBrush = Row.TagRowBrush;
         HasCustomTag = fav is not null || !string.IsNullOrWhiteSpace(rawLabel) || !string.IsNullOrWhiteSpace(rawColor);
+    }
+
+    private string ComposeDisplayName(string? rawLabel)
+    {
+        if (!string.IsNullOrWhiteSpace(rawLabel))
+            return Row.DisplayName;
+        if (CatalogName.Length > 0 && !CatalogName.Equals(Row.Name, StringComparison.Ordinal))
+            return $"{CatalogName}  [{Row.Name}]";
+        return Row.DisplayName;
     }
 }
 
@@ -130,6 +151,8 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
 
     private Dictionary<string, AudioEntryMeta> _metaCache = new(StringComparer.Ordinal);
     private List<AudioRowItem> _allAudio = [];
+    private RadioCatalogData? _catalog;
+    private RadioTranscriptStore _transcripts = RadioTranscriptStore.Empty;
     private int _loadedEntryCount = -1;
     private string _loadedRoot = string.Empty;
     private bool _metaLoaded;
@@ -149,6 +172,10 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
         _gameRoot = gameRoot;
         _index = index;
         _status = status;
+        _catalog = RadioCatalogStore.Get();
+        _transcripts = RadioTranscriptStore.Shared;
+        RadioCatalogStore.Changed += OnCatalogChanged;
+        RadioTranscriptStore.Changed += OnTranscriptsChanged;
 
         _allGroups.Add(new AudioGroupNode
         {
@@ -172,15 +199,6 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
         _selectedGroup = Groups[0];
     }
 
-    public IReadOnlyList<string> SortOptions { get; } =
-    [
-        "Offset (Clusters)",
-        "Longest Track",
-        "Size (Largest)",
-        "Tracks (Most)",
-        "Name",
-    ];
-
     public ObservableCollection<AudioGroupNode> Groups { get; } = [];
     [ObservableProperty] private AudioGroupNode? _selectedGroup;
 
@@ -190,7 +208,63 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private string _search = string.Empty;
     [ObservableProperty] private bool _onlyUntagged;
     [ObservableProperty] private bool _onlyStreams;
-    [ObservableProperty] private string _sortBy = "Offset (Clusters)";
+    [ObservableProperty] private bool _onlyWithTranscript;
+    [ObservableProperty] private string _sortBy = "Name";
+    [ObservableProperty] private bool _sortDescending;
+
+    public string NameHeader => FormatHeader("Name", "Name");
+    public string GroupHeader => FormatHeader("Group", "Group");
+    public string TracksHeader => FormatHeader("Tracks", "Tracks");
+    public string LengthHeader => FormatHeader("Length", "Length");
+    public string FormatHeaderText => FormatHeader("Format", "Format");
+    public string SizeHeader => FormatHeader("Size", "Size");
+    public string ArchiveHeader => FormatHeader("Archive", "Archive");
+
+    private string FormatHeader(string label, string key)
+    {
+        if (!string.Equals(SortBy, key, StringComparison.Ordinal))
+            return label;
+        return SortDescending ? $"{label} ▼" : $"{label} ▲";
+    }
+
+    private void NotifySortHeaders()
+    {
+        OnPropertyChanged(nameof(NameHeader));
+        OnPropertyChanged(nameof(GroupHeader));
+        OnPropertyChanged(nameof(TracksHeader));
+        OnPropertyChanged(nameof(LengthHeader));
+        OnPropertyChanged(nameof(FormatHeaderText));
+        OnPropertyChanged(nameof(SizeHeader));
+        OnPropertyChanged(nameof(ArchiveHeader));
+    }
+
+    private bool _suppressSortRefresh;
+
+    [RelayCommand]
+    public void SortByColumn(string column)
+    {
+        if (string.Equals(SortBy, column, StringComparison.Ordinal))
+        {
+            SortDescending = !SortDescending;
+        }
+        else
+        {
+            _suppressSortRefresh = true;
+            try
+            {
+                SortDescending = column is "Tracks" or "Length" or "Size";
+                SortBy = column;
+            }
+            finally
+            {
+                _suppressSortRefresh = false;
+            }
+            NotifySortHeaders();
+            ApplyFilter();
+        }
+    }
+
+    public bool HasTranscripts => _transcripts.SpeechCount > 0;
 
     [ObservableProperty] private bool _isScanning;
     [ObservableProperty] private double _scanProgress;
@@ -200,7 +274,19 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
     partial void OnSelectedGroupChanged(AudioGroupNode? value) => ApplyFilter();
     partial void OnOnlyUntaggedChanged(bool value) => ApplyFilter();
     partial void OnOnlyStreamsChanged(bool value) => ApplyFilter();
-    partial void OnSortByChanged(string value) => ApplyFilter();
+    partial void OnOnlyWithTranscriptChanged(bool value) => ApplyFilter();
+    partial void OnSortByChanged(string value)
+    {
+        if (_suppressSortRefresh) return;
+        NotifySortHeaders();
+        ApplyFilter();
+    }
+    partial void OnSortDescendingChanged(bool value)
+    {
+        if (_suppressSortRefresh) return;
+        NotifySortHeaders();
+        ApplyFilter();
+    }
 
     partial void OnSearchChanged(string value)
     {
@@ -281,10 +367,45 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
                 Entry = e,
                 Meta = meta,
             };
+            item.RefreshCatalog(_catalog, _transcripts);
             item.SyncTags(_favorites, vis);
             list.Add(item);
         }
         _allAudio = list;
+    }
+
+    private void OnCatalogChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (_disposed) return;
+        _catalog = RadioCatalogStore.Get();
+        RefreshCatalogData();
+    });
+
+    private void OnTranscriptsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (_disposed) return;
+        _transcripts = RadioTranscriptStore.Shared;
+        RefreshCatalogData();
+    });
+
+    private void RefreshCatalogData()
+    {
+        var vis = TagVisibilitySettings.Shared;
+        foreach (var item in _allAudio)
+        {
+            item.RefreshCatalog(_catalog, _transcripts);
+            item.SyncTags(_favorites, vis);
+        }
+
+        OnPropertyChanged(nameof(HasTranscripts));
+        if (!HasTranscripts && OnlyWithTranscript)
+        {
+            OnlyWithTranscript = false;
+            return;
+        }
+        if (_allAudio.Count == 0)
+            return;
+        ApplyFilter();
     }
 
     private int CountUncached()
@@ -420,6 +541,7 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
         bool hasSearch = needle.Length > 0;
         bool onlyUntagged = OnlyUntagged;
         bool onlyStreams = OnlyStreams;
+        bool onlyWithTranscript = OnlyWithTranscript;
 
         var filtered = new List<AudioRowItem>();
         foreach (var item in _allAudio)
@@ -430,12 +552,15 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
                 continue;
             if (onlyStreams && !item.Meta.Features.HasFlag(AwcFeatures.Multichannel))
                 continue;
+            if (onlyWithTranscript && !item.HasTranscript)
+                continue;
             if (hasSearch
                 && !item.DisplayName.Contains(needle, StringComparison.OrdinalIgnoreCase)
                 && !item.Entry.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
                 && !item.ArchiveText.Contains(needle, StringComparison.OrdinalIgnoreCase)
                 && !item.OffsetText.Contains(needle, StringComparison.OrdinalIgnoreCase)
-                && !item.GroupLabel.Contains(needle, StringComparison.OrdinalIgnoreCase))
+                && !item.GroupLabel.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                && !item.TranscriptSearchText.Contains(needle, StringComparison.OrdinalIgnoreCase))
                 continue;
 
             filtered.Add(item);
@@ -443,25 +568,38 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
 
         Comparison<AudioRowItem> cmp = SortBy switch
         {
-            "Longest Track" => (a, b) =>
+            "Group" => (a, b) =>
             {
-                int c = b.Meta.MaxTrackSeconds.CompareTo(a.Meta.MaxTrackSeconds);
-                return c != 0 ? c : b.Entry.Size.CompareTo(a.Entry.Size);
+                int c = string.Compare(a.GroupLabel, b.GroupLabel, StringComparison.OrdinalIgnoreCase);
+                return c != 0 ? c : string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase);
             },
-            "Size (Largest)" => (a, b) => b.Entry.Size.CompareTo(a.Entry.Size),
-            "Tracks (Most)" => (a, b) =>
+            "Tracks" => (a, b) =>
             {
-                int c = b.Meta.StreamCount.CompareTo(a.Meta.StreamCount);
-                return c != 0 ? c : b.Entry.Size.CompareTo(a.Entry.Size);
+                int c = a.Meta.StreamCount.CompareTo(b.Meta.StreamCount);
+                return c != 0 ? c : a.Entry.Size.CompareTo(b.Entry.Size);
             },
-            "Name" => (a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase),
-            _ => (a, b) =>
+            "Length" => (a, b) =>
+            {
+                int c = a.Meta.MaxTrackSeconds.CompareTo(b.Meta.MaxTrackSeconds);
+                return c != 0 ? c : a.Entry.Size.CompareTo(b.Entry.Size);
+            },
+            "Format" => (a, b) =>
+            {
+                int c = string.Compare(a.FormatText, b.FormatText, StringComparison.OrdinalIgnoreCase);
+                return c != 0 ? c : string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase);
+            },
+            "Size" => (a, b) => a.Entry.Size.CompareTo(b.Entry.Size),
+            "Archive" => (a, b) =>
             {
                 int c = string.Compare(a.Entry.Archive, b.Entry.Archive, StringComparison.OrdinalIgnoreCase);
                 return c != 0 ? c : a.Entry.Offset.CompareTo(b.Entry.Offset);
             },
+            _ => (a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase),
         };
-        filtered.Sort(cmp);
+        if (SortDescending)
+            filtered.Sort((a, b) => -cmp(a, b));
+        else
+            filtered.Sort(cmp);
 
         var prev = SelectedItem;
         Items = new ObservableCollection<AudioRowItem>(filtered);
@@ -477,6 +615,8 @@ public sealed partial class AudioLibraryViewModel : ViewModelBase, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        RadioCatalogStore.Changed -= OnCatalogChanged;
+        RadioTranscriptStore.Changed -= OnTranscriptsChanged;
         _scanCts?.Cancel();
         _scanCts?.Dispose();
         _filterCts?.Cancel();

@@ -62,6 +62,29 @@ public static class ToolPaths
         return null;
     }
 
+    public static (bool IsValid, string? Warning) ValidateRadVideoSelection(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return (false, "No executable was selected.");
+
+        string fileName = Path.GetFileName(path.Trim());
+        if (fileName.Equals("radvideo64.exe", StringComparison.OrdinalIgnoreCase))
+            return (true, null);
+
+        if (fileName.Contains("radtools", StringComparison.OrdinalIgnoreCase)
+            || fileName.Contains("setup", StringComparison.OrdinalIgnoreCase)
+            || fileName.Contains("install", StringComparison.OrdinalIgnoreCase))
+        {
+            return (false,
+                $"Heads up: '{fileName}' looks like the RAD Video Tools installer, not the installed video decoder. " +
+                @"Run the installer first, then select the installed radvideo64.exe (usually in C:\Program Files (x86)\RADVideo\radvideo64.exe).");
+        }
+
+        return (false,
+            $"Heads up: '{fileName}' is not radvideo64.exe. " +
+            @"Install RAD Video Tools first using the installer, then select the installed radvideo64.exe (usually in C:\Program Files (x86)\RADVideo\radvideo64.exe).");
+    }
+
     public static void SetRadVideoPath(string? path)
     {
         try

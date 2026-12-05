@@ -149,7 +149,16 @@ public partial class MainWindow : Window
                 if (Vm is { } vm) vm.Status = "Copied video transcript to clipboard.";
             }
         };
-        VideoTranscriptPopoutButton.Click += (_, _) => OpenVideoTranscriptPopout();
+        VideoTranscriptPopoutButton.Click += (_, _) => OpenTranscriptPopout(audio: false);
+        AudioTranscriptCopyButton.Click += async (_, _) =>
+        {
+            if (Vm?.AudioPreview.AudioTranscriptText is { Length: > 0 } text && Clipboard is { } cb)
+            {
+                await cb.SetTextAsync(text);
+                if (Vm is { } vm) vm.Status = "Copied audio transcript to clipboard.";
+            }
+        };
+        AudioTranscriptPopoutButton.Click += (_, _) => OpenTranscriptPopout(audio: true);
         SetRadVideoButton.Click += async (_, _) => await PickRadVideoAsync();
         AudioWaveform.ScrubPreview += ratio =>
         {
@@ -327,12 +336,8 @@ public partial class MainWindow : Window
         CtxCopyPath.Click += async (_, _) => await CopyAsync(r => Vm!.PathOf(r));
         MenuProperties.Click += (_, _) => Properties();
         CtxProperties.Click += (_, _) => Properties();
+        MenuSettingsDirect.Click += (_, _) => OpenPreferencesWindow();
         MenuExportTextures.Click += async (_, _) => await ExportTexturesAsync();
-        MenuLoadHashNames.Click += async (_, _) => await LoadHashNamesAsync();
-        MenuRadVideoSetup.Click += async (_, _) => await new RadVideoSetupDialog().ShowDialog(this);
-        MenuToolsTagPacks.Click += (_, _) => OpenPreferencesWindow(PreferencesSection.TagPacks);
-        MenuSettingsDirect.Click += (_, _) => OpenPreferencesWindow(PreferencesSection.Appearance);
-        MenuClearThumbCache.Click += (_, _) => ClearThumbnailCache();
         PedExportButton.Click += async (_, _) => await ExportPedAsync();
         CtxOpenWorld.Click += (_, _) => Vm?.OpenInWorld(List.SelectedItem as RowItem);
         PlaceList.DoubleTapped += (_, _) => Vm?.World.LoadSelectedCommand.Execute(null);
@@ -698,8 +703,6 @@ public partial class MainWindow : Window
                 await Clipboard.SetTextAsync(string.Join(Environment.NewLine, names));
         };
         RadioExportStationButton.Click += async (_, _) => await ExportRadioStationWavsAsync();
-        RadioImportCatalogButton.Click += async (_, _) => await ImportRadioCatalogAsync();
-        RadioExportCatalogButton.Click += async (_, _) => await ExportRadioCatalogAsync();
         RadioSimDebugScrollBottomButton.Click += (_, _) => ScrollRadioDebugLogToBottom();
         RadioSimDebugLogBox.TextChanged += (_, _) => ScrollRadioDebugLogToBottom();
         RadioStationList.DoubleTapped += (_, _) =>
@@ -906,6 +909,12 @@ public partial class MainWindow : Window
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.OemComma && e.KeyModifiers == KeyModifiers.Control)
+        {
+            OpenPreferencesWindow();
+            e.Handled = true;
+            return;
+        }
         if (e.Source is not TextBox && ActiveFirstPersonViewport() is { } fpViewport)
         {
             if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.None)
@@ -1587,17 +1596,25 @@ public partial class MainWindow : Window
         if (Vm is not { } vm) return;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Select radvideo64.exe",
+            Title = "Select installed radvideo64.exe (not the installer)",
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("RAD Video Tools") { Patterns = ["radvideo64.exe", "*.exe"] },
+                new FilePickerFileType("RAD Video Tools (radvideo64.exe)") { Patterns = ["radvideo64.exe"] },
+                new FilePickerFileType("Executable files (*.exe)") { Patterns = ["*.exe"] },
             ],
         });
         if (files.Count == 0) return;
         if (files[0].TryGetLocalPath() is not { } path)
         {
             vm.Status = "Pick an executable on a local or mapped drive.";
+            return;
+        }
+        var (isValid, warning) = ToolPaths.ValidateRadVideoSelection(path);
+        if (!isValid)
+        {
+            vm.Status = warning!;
+            await new RadVideoSetupDialog(initialWarning: warning).ShowDialog(this);
             return;
         }
         ToolPaths.SetRadVideoPath(path);
@@ -1903,7 +1920,7 @@ public partial class MainWindow : Window
         }
         parent.Items.Add(new Separator());
         var manage = new MenuItem { Header = "Manage Presets..." };
-        manage.Click += async (_, _) => await new PresetsDialog().ShowDialog(this);
+        manage.Click += (_, _) => OpenPreferencesWindow(PreferencesSection.Presets);
         parent.Items.Add(manage);
     }
 
@@ -2004,7 +2021,6 @@ public partial class MainWindow : Window
             LoadHashNamesAsync: () => LoadHashNamesAsync(),
             SetupRadVideoAsync: async () => await new RadVideoSetupDialog().ShowDialog(this),
             ClearThumbCache: ClearThumbnailCache,
-            OpenPresetsEditorAsync: async () => await new PresetsDialog().ShowDialog(this),
             OpenChangelogAsync: async () => await new ChangelogDialog().ShowDialog(this));
 
         var win = new PreferencesWindow(vm, callbacks, section);
@@ -2018,17 +2034,29 @@ public partial class MainWindow : Window
     }
 
     private Window? _transcriptPopoutWindow;
+    private bool _transcriptPopoutIsAudio;
 
-    private void OpenVideoTranscriptPopout()
+    private void OpenTranscriptPopout(bool audio)
     {
         if (Vm is not { } vm) return;
         if (_transcriptPopoutWindow is { IsVisible: true } existing)
         {
-            existing.Activate();
-            return;
+            if (_transcriptPopoutIsAudio == audio)
+            {
+                existing.Activate();
+                return;
+            }
+            _transcriptPopoutWindow = null;
+            existing.Close();
         }
 
         var ap = vm.AudioPreview;
+        string badgeProperty = audio
+            ? nameof(AudioPreviewViewModel.AudioTranscriptBadge)
+            : nameof(AudioPreviewViewModel.VideoTranscriptBadge);
+        string textProperty = audio
+            ? nameof(AudioPreviewViewModel.AudioTranscriptText)
+            : nameof(AudioPreviewViewModel.VideoTranscriptDisplayText);
 
         var titleText = new TextBlock
         {
@@ -2043,15 +2071,17 @@ public partial class MainWindow : Window
             FontSize = 11,
             TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
         };
-        badgeText.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.VideoTranscriptBadge)));
+        badgeText.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(badgeProperty));
 
         var keywordsText = new TextBlock
         {
             FontSize = 11,
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             Opacity = 0.78,
+            IsVisible = !audio,
         };
-        keywordsText.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.VideoTranscriptKeywords)));
+        if (!audio)
+            keywordsText.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.VideoTranscriptKeywords)));
 
         var langBtn = new Button
         {
@@ -2059,10 +2089,14 @@ public partial class MainWindow : Window
             Padding = new Avalonia.Thickness(8, 0),
             FontSize = 11,
             Command = ap.ToggleOriginalTranscriptCommand,
+            IsVisible = !audio,
         };
         langBtn.Classes.Add("compact");
-        langBtn.Bind(Button.ContentProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.OriginalTranscriptButtonText)));
-        langBtn.Bind(Avalonia.Visual.IsVisibleProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.HasVideoTranscriptTranslation)));
+        if (!audio)
+        {
+            langBtn.Bind(Button.ContentProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.OriginalTranscriptButtonText)));
+            langBtn.Bind(Avalonia.Visual.IsVisibleProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.HasVideoTranscriptTranslation)));
+        }
 
         var copyBtn = new Button
         {
@@ -2074,10 +2108,11 @@ public partial class MainWindow : Window
         copyBtn.Classes.Add("compact");
         copyBtn.Click += async (_, _) =>
         {
-            if (ap.VideoTranscriptDisplayText is { Length: > 0 } text && Clipboard is { } cb)
+            string text = audio ? ap.AudioTranscriptText : ap.VideoTranscriptDisplayText;
+            if (text is { Length: > 0 } && Clipboard is { } cb)
             {
                 await cb.SetTextAsync(text);
-                vm.Status = "Copied video transcript to clipboard.";
+                vm.Status = audio ? "Copied audio transcript to clipboard." : "Copied video transcript to clipboard.";
             }
         };
 
@@ -2108,7 +2143,7 @@ public partial class MainWindow : Window
             Padding = new Avalonia.Thickness(10, 8),
         };
         ScrollViewer.SetVerticalScrollBarVisibility(transcriptBox, Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
-        transcriptBox.Bind(TextBox.TextProperty, new Avalonia.Data.Binding(nameof(AudioPreviewViewModel.VideoTranscriptDisplayText)));
+        transcriptBox.Bind(TextBox.TextProperty, new Avalonia.Data.Binding(textProperty));
 
         var rootDock = new DockPanel { Margin = new Avalonia.Thickness(14) };
         rootDock.Children.Add(headerStack);
@@ -2116,7 +2151,7 @@ public partial class MainWindow : Window
 
         var win = new Window
         {
-            Title = "Video Transcript",
+            Title = audio ? "Audio Transcript" : "Video Transcript",
             Width = 540,
             Height = 580,
             MinWidth = 360,
@@ -2131,6 +2166,7 @@ public partial class MainWindow : Window
                 _transcriptPopoutWindow = null;
         };
         _transcriptPopoutWindow = win;
+        _transcriptPopoutIsAudio = audio;
         win.Show(this);
     }
 
@@ -2150,32 +2186,47 @@ public partial class MainWindow : Window
             opts.IncludeNotes,
             opts.IncludePresets,
             allowedKeys,
-            opts.CategoryKey is null ? null : opts.CategoryLabel);
+            opts.CategoryKey is null ? null : opts.CategoryLabel,
+            opts.IncludeTranscripts,
+            opts.IncludeRadio);
 
-        int total = (pack.Labels?.Count ?? 0) + (pack.Colors?.Count ?? 0) + (pack.Notes?.Count ?? 0) + (pack.Presets?.Count ?? 0);
-        if (total == 0)
+        int total = (pack.Labels?.Count ?? 0)
+            + (pack.Colors?.Count ?? 0)
+            + (pack.Notes?.Count ?? 0)
+            + (pack.Presets?.Count ?? 0)
+            + (pack.Transcripts?.Count ?? 0);
+        bool hasRadio = pack.Radio is { } r && TagPackService.DescribeRadioSection(r).HasAny;
+        if (total == 0 && !hasRadio)
         {
             vm.Status = "Nothing matching the selected options to export.";
             return;
         }
 
-        var suggested = opts.CategoryKey is null
-            ? "crabforge-tags.json"
-            : $"crabforge-tags-{opts.CategoryKey.ToLowerInvariant()}.json";
+        var suggested = opts.CategoryKey is not null
+            ? $"crabforge-tags-{opts.CategoryKey.ToLowerInvariant()}.json"
+            : (hasRadio || (pack.Transcripts?.Count ?? 0) > 0 ? "crabforge-pack.json" : "crabforge-tags.json");
 
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export Labels & Colors",
+            Title = "Export CrabForge Pack",
             SuggestedFileName = suggested,
             DefaultExtension = "json",
-            FileTypeChoices = [new FilePickerFileType("JSON Tag Pack") { Patterns = ["*.json"] }],
+            FileTypeChoices = [new FilePickerFileType("CrabForge Pack JSON") { Patterns = ["*.json"] }],
         });
         if (file?.TryGetLocalPath() is not { } path) return;
 
         try
         {
             TagPackService.SaveToFile(path, pack);
-            vm.Status = $"Exported {pack.Labels?.Count ?? 0} label(s), {pack.Colors?.Count ?? 0} color(s), {pack.Notes?.Count ?? 0} note(s), {pack.Presets?.Count ?? 0} preset(s).";
+            var parts = new List<string>();
+            if (pack.Labels?.Count > 0) parts.Add($"{pack.Labels.Count} label(s)");
+            if (pack.Colors?.Count > 0) parts.Add($"{pack.Colors.Count} color(s)");
+            if (pack.Notes?.Count > 0) parts.Add($"{pack.Notes.Count} note(s)");
+            if (pack.Transcripts?.Count > 0) parts.Add($"{pack.Transcripts.Count} transcript(s)");
+            if (pack.Presets?.Count > 0) parts.Add($"{pack.Presets.Count} preset(s)");
+            if (hasRadio && pack.Radio is { } radioEl)
+                parts.Add($"Radio Pack ({TagPackService.DescribeRadioSection(radioEl).Summary})");
+            vm.Status = $"Exported {string.Join(", ", parts)}.";
         }
         catch (Exception ex)
         {
@@ -2188,9 +2239,9 @@ public partial class MainWindow : Window
         if (Vm is not { } vm) return;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Import Labels & Colors",
+            Title = "Import CrabForge Pack",
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("JSON Tag Pack") { Patterns = ["*.json"] }],
+            FileTypeFilter = [new FilePickerFileType("CrabForge Pack JSON") { Patterns = ["*.json"] }],
         });
         if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
 
@@ -2201,12 +2252,12 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            vm.Status = $"Could not read tag pack: {ex.Message}";
+            vm.Status = $"Could not read pack: {ex.Message}";
             return;
         }
         if (pack is null)
         {
-            vm.Status = "Selected file is not a valid CrabForge tag pack.";
+            vm.Status = "Selected file is not a valid CrabForge pack.";
             return;
         }
 
@@ -2214,45 +2265,96 @@ public partial class MainWindow : Window
         var opts = await dlg.ShowDialog<TagPackImportOptions?>(this);
         if (opts is null) return;
 
-        if (opts.LoadAsTogglePack)
-        {
-            var installed = TagPackOverlayStore.Shared.InstallPack(
-                pack,
-                Path.GetFileName(path),
-                opts.ImportLabels,
-                opts.ImportColors,
-                opts.ImportNotes,
-                opts.ImportTranscripts);
+        var statusParts = new List<string>();
 
-            int pCount = 0;
-            if (opts.ImportPresets && pack.Presets is { Count: > 0 })
+        bool wantTagsOrTranscripts =
+            (opts.ImportLabels && pack.Labels?.Count > 0)
+            || (opts.ImportColors && pack.Colors?.Count > 0)
+            || (opts.ImportNotes && pack.Notes?.Count > 0)
+            || (opts.ImportTranscripts && pack.Transcripts?.Count > 0);
+        bool wantPresets = opts.ImportPresets && pack.Presets?.Count > 0;
+
+        if (wantTagsOrTranscripts || wantPresets)
+        {
+            if (opts.LoadAsTogglePack)
             {
-                (_, _, _, pCount) = TagPackService.ApplyImport(
+                if (wantTagsOrTranscripts)
+                {
+                    var installed = TagPackOverlayStore.Shared.InstallPack(
+                        pack,
+                        Path.GetFileName(path),
+                        opts.ImportLabels,
+                        opts.ImportColors,
+                        opts.ImportNotes,
+                        opts.ImportTranscripts);
+                    statusParts.Add($"tag pack '{installed.Name}' ({installed.LabelCount} labels, {installed.ColorCount} colors, {installed.NoteCount} notes, {installed.TranscriptCount} transcripts)");
+                }
+
+                if (wantPresets)
+                {
+                    var (_, _, _, pCount) = TagPackService.ApplyImport(
+                        pack,
+                        vm.FavoritesStore,
+                        PresetStore.Shared,
+                        overwriteExisting: false,
+                        importLabels: false,
+                        importColors: false,
+                        importNotes: false,
+                        importPresets: true);
+                    if (pCount > 0) statusParts.Add($"{pCount} preset(s)");
+                }
+            }
+            else
+            {
+                var (l, c, n, p) = TagPackService.ApplyImport(
                     pack,
                     vm.FavoritesStore,
                     PresetStore.Shared,
-                    overwriteExisting: false,
-                    importLabels: false,
-                    importColors: false,
-                    importNotes: false,
-                    importPresets: true);
-            }
+                    opts.OverwriteExisting,
+                    opts.ImportLabels,
+                    opts.ImportColors,
+                    opts.ImportNotes,
+                    opts.ImportPresets);
+                statusParts.Add($"{l} label(s), {c} color(s), {n} note(s), {p} preset(s)");
 
-            vm.Status = $"Loaded tag pack '{installed.Name}' ({installed.LabelCount} labels, {installed.ColorCount} colors, {installed.NoteCount} notes, {installed.TranscriptCount} transcripts, {pCount} presets).";
-            return;
+                if (opts.ImportTranscripts && pack.Transcripts?.Count > 0)
+                {
+                    var installedTr = TagPackOverlayStore.Shared.InstallPack(
+                        pack,
+                        Path.GetFileName(path),
+                        importLabels: false,
+                        importColors: false,
+                        importNotes: false,
+                        importTranscripts: true);
+                    statusParts.Add($"{installedTr.TranscriptCount} transcript(s)");
+                }
+            }
         }
 
-        var (l, c, n, p) = TagPackService.ApplyImport(
-            pack,
-            vm.FavoritesStore,
-            PresetStore.Shared,
-            opts.OverwriteExisting,
-            opts.ImportLabels,
-            opts.ImportColors,
-            opts.ImportNotes,
-            opts.ImportPresets);
+        if (opts.ImportRadio && pack.Radio is { } radioEl)
+        {
+            try
+            {
+                var (importedCatalog, radioParts) = await TagPackService.ApplyRadioImportAsync(radioEl);
+                if (radioParts.Count > 0)
+                {
+                    if (importedCatalog is not null)
+                        vm.Radio.ReloadCatalog(importedCatalog);
+                    else
+                        vm.Radio.ReloadHostLinks();
+                    statusParts.Add($"Radio Pack ({string.Join(" + ", radioParts)}) — live reloaded");
+                }
+            }
+            catch (Exception ex)
+            {
+                vm.Status = $"Could not import radio section: {ex.Message}";
+                return;
+            }
+        }
 
-        vm.Status = $"Imported {l} label(s), {c} color(s), {n} note(s), {p} preset(s).";
+        vm.Status = statusParts.Count > 0
+            ? $"Imported {string.Join(" + ", statusParts)}."
+            : "Nothing selected to import.";
     }
 
     private void OpenFindInListBar()
@@ -2464,111 +2566,6 @@ public partial class MainWindow : Window
             await radio.ExportSimulationMixAsync(path);
     }
 
-    private async Task ImportRadioCatalogAsync()
-    {
-        if (Vm is not { } vm) return;
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Import Radio Pack or Catalog JSON",
-            AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("Radio Pack / Catalog JSON") { Patterns = ["*.json"] }],
-        });
-        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
-
-        try
-        {
-            string rawJson = await File.ReadAllTextAsync(path);
-            using var doc = System.Text.Json.JsonDocument.Parse(rawJson);
-            var root = doc.RootElement;
-            if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
-            {
-                vm.Status = "Selected file is not a valid radio pack or catalog JSON.";
-                return;
-            }
-
-            string appDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "RageForge");
-            Directory.CreateDirectory(appDir);
-
-            // 1. Full CrabForge Radio Pack bundle (catalog + host_links + correlations + transcripts)
-            if (root.TryGetProperty("format", out var fmtEl)
-                && fmtEl.ValueKind == System.Text.Json.JsonValueKind.String
-                && string.Equals(fmtEl.GetString(), "crabforge-radio-pack-v1", StringComparison.OrdinalIgnoreCase))
-            {
-                var parts = new List<string>();
-                RageForge.Core.Audio.RadioCatalogData? importedCatalog = null;
-
-                if (root.TryGetProperty("catalog", out var catEl) && catEl.ValueKind == System.Text.Json.JsonValueKind.Object)
-                {
-                    await File.WriteAllTextAsync(RadioCatalogStore.UserCatalogPath, catEl.GetRawText());
-                    importedCatalog = RadioCatalogStore.ImportFromFile(RadioCatalogStore.UserCatalogPath);
-                    parts.Add("catalog");
-                }
-                if (root.TryGetProperty("host_links", out var linksEl) && linksEl.ValueKind == System.Text.Json.JsonValueKind.Object)
-                {
-                    await File.WriteAllTextAsync(RageForge.Core.Audio.RadioHostLinksData.DefaultPath, linksEl.GetRawText());
-                    parts.Add("intros/outros");
-                }
-                if (root.TryGetProperty("correlations", out var corrEl) && corrEl.ValueKind == System.Text.Json.JsonValueKind.Object)
-                {
-                    await File.WriteAllTextAsync(RageForge.Core.Audio.RadioHostLinksData.DefaultCorrelationsPath, corrEl.GetRawText());
-                    parts.Add("ads/stingers/news");
-                }
-                if (root.TryGetProperty("transcripts", out var trEl) && trEl.ValueKind == System.Text.Json.JsonValueKind.Object)
-                {
-                    await File.WriteAllTextAsync(Path.Combine(appDir, "radio_transcripts.json"), trEl.GetRawText());
-                    parts.Add("transcripts");
-                }
-
-                if (parts.Count == 0)
-                {
-                    vm.Status = "Radio pack contained no recognized radio sections.";
-                    return;
-                }
-
-                if (importedCatalog is not null)
-                    vm.Radio.ReloadCatalog(importedCatalog);
-                else
-                    vm.Radio.ReloadHostLinks();
-
-                vm.Status = $"Imported Radio Pack ({string.Join(" + ", parts)}) — live reloaded!";
-                return;
-            }
-
-            // 2. Single radio_host_links.json
-            if (root.TryGetProperty("links", out var singleLinks) && singleLinks.ValueKind == System.Text.Json.JsonValueKind.Array)
-            {
-                File.Copy(path, RageForge.Core.Audio.RadioHostLinksData.DefaultPath, overwrite: true);
-                vm.Radio.ReloadHostLinks();
-                vm.Status = $"Imported DJ song intros/outros ({singleLinks.GetArrayLength()} links) — live reloaded!";
-                return;
-            }
-
-            // 3. Single radio_correlations.json
-            if (root.TryGetProperty("matches", out var singleMatches) && singleMatches.ValueKind == System.Text.Json.JsonValueKind.Array)
-            {
-                File.Copy(path, RageForge.Core.Audio.RadioHostLinksData.DefaultCorrelationsPath, overwrite: true);
-                vm.Radio.ReloadHostLinks();
-                vm.Status = $"Imported radio correlations ({singleMatches.GetArrayLength()} clips) — live reloaded!";
-                return;
-            }
-
-            // 4. Single radio_catalog.json (backwards compatible)
-            var imported = RadioCatalogStore.ImportFromFile(path);
-            if (imported is null)
-            {
-                vm.Status = "Selected file is not a valid radio pack or catalog JSON.";
-                return;
-            }
-            vm.Radio.ReloadCatalog(imported);
-        }
-        catch (Exception ex)
-        {
-            vm.Status = $"Could not import radio pack: {ex.Message}";
-        }
-    }
-
     private void ScrollRadioDebugLogToBottom()
     {
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -2576,67 +2573,6 @@ public partial class MainWindow : Window
             if (RadioSimDebugLogBox.Text is { Length: > 0 } txt)
                 RadioSimDebugLogBox.CaretIndex = txt.Length;
         }, Avalonia.Threading.DispatcherPriority.Background);
-    }
-
-    private async Task ExportRadioCatalogAsync()
-    {
-        if (Vm is not { } vm) return;
-        string appDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "RageForge");
-
-        string catPath = RadioCatalogStore.UserCatalogPath;
-        string linksPath = RageForge.Core.Audio.RadioHostLinksData.DefaultPath;
-        string corrPath = RageForge.Core.Audio.RadioHostLinksData.DefaultCorrelationsPath;
-        string transPath = Path.Combine(appDir, "radio_transcripts.json");
-
-        if (!File.Exists(catPath) && !File.Exists(linksPath) && !File.Exists(corrPath))
-        {
-            vm.Status = "No local radio catalog or host links found to export.";
-            return;
-        }
-
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = "Export Complete Radio Pack JSON",
-            SuggestedFileName = "crabforge-radio-pack.json",
-            DefaultExtension = "json",
-            FileTypeChoices = [new FilePickerFileType("CrabForge Radio Pack JSON") { Patterns = ["*.json"] }],
-        });
-        if (file?.TryGetLocalPath() is not { } dest) return;
-
-        try
-        {
-            var included = new List<string>();
-            await using var fs = File.Create(dest);
-            await using var writer = new System.Text.Json.Utf8JsonWriter(fs, new System.Text.Json.JsonWriterOptions { Indented = true });
-            writer.WriteStartObject();
-            writer.WriteString("format", "crabforge-radio-pack-v1");
-
-            async Task WriteSectionAsync(string propName, string sourcePath, string label)
-            {
-                if (!File.Exists(sourcePath)) return;
-                string json = await File.ReadAllTextAsync(sourcePath);
-                using var doc = System.Text.Json.JsonDocument.Parse(json);
-                writer.WritePropertyName(propName);
-                doc.RootElement.WriteTo(writer);
-                included.Add(label);
-            }
-
-            await WriteSectionAsync("catalog", catPath, "catalog");
-            await WriteSectionAsync("host_links", linksPath, "intros/outros");
-            await WriteSectionAsync("correlations", corrPath, "ads/stingers/news");
-            await WriteSectionAsync("transcripts", transPath, "transcripts");
-
-            writer.WriteEndObject();
-            await writer.FlushAsync();
-
-            vm.Status = $"Exported Radio Pack ({string.Join(" + ", included)}) to {dest}";
-        }
-        catch (Exception ex)
-        {
-            vm.Status = $"Could not export radio pack: {ex.Message}";
-        }
     }
 
     private async Task ExportRadioRuleGraphAsync()
