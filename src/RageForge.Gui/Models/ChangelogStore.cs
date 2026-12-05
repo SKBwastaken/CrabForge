@@ -14,8 +14,20 @@ public static class ChangelogStore
     public static IReadOnlyList<ChangelogRelease> Releases { get; } =
     [
         new(
-            "v0.13.2",
+            "v0.13.3",
             "Current Release",
+            "All-in-One Packs, Audio Transcripts & Column Sorting, Dark Mode Default & UI Polish",
+            [
+                "Unified Tag Packs, Video Transcripts, and Radio Packs into a single portable .json export & import under Settings... -> Tag Packs & Labels (auto-detects both combined packs and individual files, live-reloads radio data, and removes redundant Import/Export buttons from the Radio tab).",
+                "Added Audio / Radio Transcripts to the Audio preview pane (with station/kind badge, Copy, and shared Pop Out window), full-text transcript search in the Audio tab, and a 'With Transcript' filter pill.",
+                "Audio tab & preview now display resolved radio catalog song names as a live fallback whenever no user or tag-pack label exists (without modifying your own saved labels).",
+                "Replaced the Audio tab 'Offset (Clusters)' dropdown with clickable column headers (Name, Group, Tracks, Length, Format, Size, Archive) supporting ascending/descending sort, matching the Textures tab.",
+                "Improved RAD Video Tools (Bink 2) setup instructions to clearly guide users to run the installer first and select the installed radvideo64.exe, with a heads-up warning that blocks accidentally picking the installer .exe.",
+                "Made Dark Mode the default for fresh installs, removed the redundant top-right theme toggle button (still available under View -> Dark Theme and Settings... -> Appearance), and completed a UI uniformity pass (semantic theme brushes, consistent labels & tooltips, cleaned-up menus, and removed legacy settings dialogs).",
+            ]),
+        new(
+            "v0.13.2",
+            "Previous Release",
             "Two-Stage Updater, Radio Pause/Play, UI Contrast & Precautionary Notice Cleanup",
             [
                 "Replaced one-step update action with an explicit two-stage updater under Settings -> Updates & About: Step 1 downloads and extracts the build so you can inspect it via 'Open Download Folder', and Step 2 ('Install & Restart') applies it only on explicit click — updates are never applied automatically on restart.",
